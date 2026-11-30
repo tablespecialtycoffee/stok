@@ -370,6 +370,19 @@
   .task-title { font-weight: 600; }
   .task-by { font-size: 13px; color: var(--ok); margin-top: 2px; }
   .btn-row { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+  .ho-list p { margin: 8px 0 0; }
+  .ho-add { display: flex; gap: 8px; margin-top: 10px; }
+  .ho-add input { flex: 1; min-width: 0; }
+  .ho-add .btn { flex: none; }
+  .cal { display: flex; flex-direction: column; padding: 8px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+  .cal:last-child { border-bottom: 0; }
+  .cp-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }
+  .cp-seg { display: grid; grid-template-columns: repeat(5, 40px); gap: 4px; }
+  .cp-seg button { min-height: 40px; padding: 0; background: var(--surface); border: 1px solid var(--line-2); color: var(--ink); font-weight: 600; }
+  #cp-sum .row { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+  #cp-sum .row:last-child { border-bottom: 0; }
+  #cp-sum .row > b { flex: none; font-variant-numeric: tabular-nums; }
+  .cp-seg button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
   .rs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
   .rs-card { display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line);
     border-radius: var(--radius-lg); color: var(--ink); min-height: 0; }
@@ -485,8 +498,17 @@
   <section id="screen-hariini" class="hidden">
     <h1>Hari ini</h1>
     <p class="muted" id="hi-date"></p>
+    <div class="card ho">
+      <b>Serah terima shift</b>
+      <div id="ho-list" class="ho-list"></div>
+      <div class="ho-add"><input id="ho-text" maxlength="500" placeholder="Pesan untuk shift berikut" aria-label="Pesan serah terima"><button type="button" id="btn-ho" class="btn">Kirim</button></div>
+    </div>
     <div class="hi-progress" aria-live="polite"><div class="hi-bar"><span id="hi-bar"></span></div><b id="hi-count">–</b></div>
     <div id="hi-list"><p class="muted">Memuat tugas...</p></div>
+    <details class="acc" id="hi-cal" style="margin-top:18px;">
+      <summary><span class="acc-title">Kalibrasi terakhir</span><span class="acc-meta">setelan seduhan per resep</span></summary>
+      <div class="acc-body" id="cal-list"></div>
+    </details>
     <details class="acc role-mgr" id="hi-atur" style="margin-top:18px;">
       <summary><span class="acc-title">Atur daftar tugas</span><span class="acc-meta">manager</span></summary>
       <div class="acc-body">
@@ -517,6 +539,21 @@
     <p class="muted">Resep standar bar dan catatan dial-in. Seduh, catat rasanya, ikuti sarannya.</p>
     <div id="rs-list"><p class="muted">Memuat resep...</p></div>
     <button type="button" id="btn-rs-new" class="btn-light role-mgr" style="margin-top:8px;">Resep baru</button>
+    <details class="acc" id="cup" style="margin-top:22px;">
+      <summary><span class="acc-title">Cupping biji kopi</span><span class="acc-meta">nilai 1–5</span></summary>
+      <div class="acc-body">
+        <label for="cp-bean">Biji kopi</label>
+        <select id="cp-bean"></select>
+        <div id="cp-scores"></div>
+        <div class="grid2">
+          <div><label for="cp-roast">Tanggal roasting</label><input id="cp-roast" type="date"></div>
+          <div><label for="cp-note">Catatan rasa</label><input id="cp-note" maxlength="300" placeholder="contoh: cokelat, jeruk"></div>
+        </div>
+        <div id="cp-msg" class="hidden"></div>
+        <button type="button" id="btn-cp" class="btn btn-block" style="margin-top:14px;">Simpan penilaian</button>
+        <div id="cp-sum" class="row-list" style="margin-top:14px;"></div>
+      </div>
+    </details>
   </section>
 
   <section id="screen-resepdetail" class="hidden">
@@ -541,6 +578,9 @@
         <div><label for="bl-roast">Tanggal roasting</label><input id="bl-roast" type="date"></div>
         <div><label for="bl-note">Catatan (boleh kosong)</label><input id="bl-note" maxlength="300"></div>
       </div>
+      <label for="bl-usulan">Usulan untuk resep (boleh kosong)</label>
+      <input id="bl-usulan" maxlength="300" placeholder="contoh: dosis 18 g lebih seimbang">
+      <p class="muted" style="margin:4px 0 0;">Resep diubah oleh manager; usulan Anda tampil di riwayat.</p>
       <div id="bl-msg" class="hidden"></div>
       <button type="button" id="btn-bl" class="btn btn-block" style="margin-top:14px;">Simpan catatan</button>
       <div id="bl-result" class="bl-result hidden" aria-live="polite"></div>
@@ -2976,6 +3016,14 @@
   }
   function renderHariIni(d) {
     HI.data = d;
+    $('ho-list').innerHTML = (d.handover || []).map(function (h) {
+      return '<p><span class="muted">' + esc(h.when) + ' · ' + esc(h.by) + '</span><br>' + esc(h.text) + '</p>';
+    }).join('') || '<p class="muted">Belum ada pesan dalam 24 jam terakhir.</p>';
+    $('cal-list').innerHTML = (d.calib || []).map(function (c) {
+      var nums = [c.grind && 'gilingan ' + c.grind, c.dose_g && c.dose_g + ' g', c.out_g && '→ ' + c.out_g + ' g', c.time_s && c.time_s + ' dtk'].filter(Boolean).join(' · ');
+      return '<div class="cal"><b>' + esc(c.name) + '</b><span>' + esc(nums || '–') + '</span><span class="muted">' +
+        (c.by ? esc(c.when) + ' · ' + esc(c.by) + (c.taste ? ' · ' + esc(c.taste) : '') : 'setelan resep') + '</span></div>';
+    }).join('') || '<p class="muted">Belum ada resep.</p>';
     $('hi-count').textContent = d.done + ' dari ' + d.total + ' selesai';
     $('hi-bar').style.width = (d.total ? Math.round(d.done / d.total * 100) : 0) + '%';
     $('hi-list').innerHTML = d.groups.map(function (g) {
@@ -3005,6 +3053,15 @@
       .then(function () { return call('getTodayTasks').then(renderHariIni); })
       .catch(function (err) { row.classList.toggle('done', done); b.disabled = false; toast('Belum tersimpan: ' + err.message, true); });
   });
+  $('btn-ho').addEventListener('click', function () {
+    var t = $('ho-text').value.trim(); if (!t) { $('ho-text').focus(); return; }
+    var btn = $('btn-ho'); btn.disabled = true;
+    call('addHandover', { text: t, client_id: newClientId() })
+      .then(function () { $('ho-text').value = ''; return call('getTodayTasks').then(renderHariIni); })
+      .catch(function (e) { toast('Belum terkirim: ' + e.message, true); })
+      .then(function () { btn.disabled = false; });
+  });
+  $('ho-text').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('btn-ho').click(); });
   function renderTemplates(list) {
     var lbl = { BUKA: 'Buka', SELAMA_BUKA: 'Selama buka', TUTUP: 'Tutup', MINGGUAN: 'Mingguan' };
     $('tg-list').innerHTML = list.map(function (t) {
@@ -3049,6 +3106,34 @@
       }).join('') || '<p class="muted">Belum ada resep.</p>';
     }).catch(function (e) { $('rs-list').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; });
   }
+  var CP = { scores: {} };
+  function muatCupping() {
+    return call('listCupping').then(function (d) {
+      $('cp-bean').innerHTML = '<option value="">- pilih biji -</option>' + d.beans.map(function (b) { return '<option value="' + esc(b.item_id) + '">' + esc(b.name) + '</option>'; }).join('');
+      CP.scores = {};
+      $('cp-scores').innerHTML = d.attrs.map(function (a) {
+        return '<div class="cp-row"><span>' + esc(a.label) + '</span><div class="cp-seg" data-attr="' + a.key + '" role="group" aria-label="' + esc(a.label) + '">' +
+          [1, 2, 3, 4, 5].map(function (n) { return '<button type="button" data-n="' + n + '" aria-pressed="false">' + n + '</button>'; }).join('') + '</div></div>';
+      }).join('');
+      $('cp-sum').innerHTML = d.summary.map(function (x) {
+        return '<div class="row"><span class="row-main"><b>' + esc(x.name) + '</b><span class="muted"> · ' + x.n + ' penilaian · terakhir ' + esc(x.last) + '</span></span><b>' + x.avg + '/25</b></div>';
+      }).join('') + d.recent.map(function (x) {
+        return '<div class="row"><span class="row-main">' + esc(x.date) + ' · ' + esc(x.by) + ' · ' + esc(x.bean) + '<span class="muted"> · ' + x.scores.join('-') + (x.note ? ' · ' + esc(x.note) : '') + '</span></span><b>' + x.total + '</b></div>';
+      }).join('');
+    }).catch(function (e) { note('cp-msg', false, e.message); });
+  }
+  $('cup').addEventListener('toggle', function () { if ($('cup').open) muatCupping(); });
+  $('cp-scores').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-n]'); if (!b) return;
+    var seg = b.parentNode; CP.scores[seg.getAttribute('data-attr')] = Number(b.getAttribute('data-n'));
+    Array.prototype.forEach.call(seg.children, function (x) { var on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+  });
+  $('btn-cp').addEventListener('click', function () {
+    var p = Object.assign({ item_id: $('cp-bean').value, roast_date: $('cp-roast').value, note: $('cp-note').value, client_id: newClientId() }, CP.scores);
+    call('addCupping', p).then(function (r) {
+      note('cp-msg', true, 'Tersimpan: total ' + r.total + '/25.'); $('cp-note').value = ''; $('cp-roast').value = ''; return muatCupping();
+    }).catch(function (e) { note('cp-msg', false, e.message); });
+  });
   function detik(s) { s = Number(s); if (!s) return ''; if (s >= 3600) return Math.round(s / 360) / 10 + ' jam'; return s >= 60 ? Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2) : s + ' dtk'; }
   function paramRingkas(r) {
     return [r.dose_g ? r.dose_g + ' g' : '', r.out_g ? '→ ' + r.out_g + ' g' : '', r.ratio ? '1:' + r.ratio : '',
@@ -3071,7 +3156,7 @@
     show($('rd-params'), !!r); show($('rd-steps-card'), !!r && !!(r.steps || r.notes));
     $('rd-steps').textContent = r ? r.steps : ''; $('rd-notes').textContent = r ? r.notes : '';
     show($('rd-log-card'), !!r);
-    ['bl-dose', 'bl-out', 'bl-time', 'bl-grind', 'bl-note', 'bl-roast'].forEach(function (k) { $(k).value = ''; });
+    ['bl-dose', 'bl-out', 'bl-time', 'bl-grind', 'bl-note', 'bl-roast', 'bl-usulan'].forEach(function (k) { $(k).value = ''; });
     if (r) { $('bl-dose').value = r.dose_g; $('bl-out').value = r.out_g; $('bl-grind').value = r.last_log ? r.last_log.grind : r.grind; }
     $('bl-taste').innerHTML = RS.data.tastes.map(function (t) { return '<button type="button" data-taste="' + t.key + '" aria-pressed="false">' + esc(t.label) + '</button>'; }).join('');
     $('bl-msg').className = 'hidden'; show($('bl-result'), false); timerReset();
@@ -3085,7 +3170,8 @@
       $('rd-logs').innerHTML = L.map(function (l) {
         return '<div class="row"><span class="row-main"><b>' + esc(l.date) + ' ' + esc(l.time) + '</b> · ' + esc(l.by) +
           '<span class="muted"> · ' + [l.dose_g && l.dose_g + ' g', l.out_g && '→ ' + l.out_g + ' g', l.ratio && '1:' + l.ratio, l.time_s && l.time_s + ' dtk', l.grind && 'gilingan ' + l.grind].filter(Boolean).map(esc).join(' · ') +
-          '</span><br>' + esc(l.taste) + (l.note ? ' · ' + esc(l.note) : '') + (l.roast_date ? '<span class="muted"> · roasting ' + esc(l.roast_date) + '</span>' : '') + '</span></div>';
+          '</span><br>' + esc(l.taste) + (l.note ? ' · ' + esc(l.note) : '') + (l.roast_date ? '<span class="muted"> · roasting ' + esc(l.roast_date) + '</span>' : '') +
+          (l.usulan ? '<br><b>Usulan:</b> ' + esc(l.usulan) : '') + '</span></div>';
       }).join('') || '<p class="muted">Belum ada catatan seduhan.</p>';
     });
   }
@@ -3098,7 +3184,7 @@
     if (!RS.cur) return;
     var btn = $('btn-bl'); btn.disabled = true;
     call('addBrewLog', { recipe_id: RS.cur.recipe_id, dose_g: $('bl-dose').value, out_g: $('bl-out').value, time_s: $('bl-time').value,
-                         grind: $('bl-grind').value, taste: RS.taste, roast_date: $('bl-roast').value, note: $('bl-note').value, client_id: newClientId() })
+                         grind: $('bl-grind').value, taste: RS.taste, roast_date: $('bl-roast').value, note: $('bl-note').value, usulan: $('bl-usulan').value, client_id: newClientId() })
       .then(function (r) {
         var u = r.roast_age;
         $('bl-result').innerHTML = '<b>Tersimpan ' + esc(r.time) + (r.ratio ? ' · rasio 1:' + esc(r.ratio) : '') + '</b>' +
