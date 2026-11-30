@@ -9,10 +9,10 @@
 <style>
   /* ===== Design tokens ===== */
   :root {
-    --bg: #F8F8F5; --surface: #FFFFFF; --surface-2: #F3F3EF;
-    --ink: #252525; --ink-2: #4A4A47; --muted: #73736E; --faint: #A3A39D;
-    --line: #E6E5E0; --line-2: #D6D5CF;
-    --accent: #4B5E3F; --accent-hover: #3E4F34; --accent-soft: #EEF1E9; --accent-ring: rgba(75, 94, 63, .22);
+    --bg: #F9F5ED; --surface: #FFFDF8; --surface-2: #F1EBDF;
+    --ink: #302C2B; --ink-2: #4A4442; --muted: #6B6460; --faint: #A39C95;
+    --line: #E7DFD1; --line-2: #D9CFBF;
+    --accent: #302C2B; --accent-hover: #1F1C1B; --accent-soft: #EFE8DC; --accent-ring: rgba(48, 44, 43, .22);
     --ok: #3B7A4B; --ok-bg: #EBF4ED;
     --warn: #9A6410; --warn-bg: #FBF3E3;
     --err: #B03E2E; --err-bg: #FBEDEA;
@@ -44,7 +44,7 @@
   button { font: inherit; cursor: pointer; border: 1px solid transparent; border-radius: var(--radius); min-height: 44px;
     padding: 9px 16px; transition: background var(--t), border-color var(--t), color var(--t), box-shadow var(--t); }
   button:focus-visible, a:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-ring); }
-  .btn { background: var(--accent); color: #fff; font-weight: 600; }
+  .btn { background: var(--accent); color: #F9F5ED; font-weight: 600; }
   .btn:hover { background: var(--accent-hover); }
   .btn:disabled, .btn-light:disabled { background: var(--surface-2); color: var(--faint); border-color: var(--line); cursor: default; }
   .btn-light { background: var(--surface); color: var(--ink); border-color: var(--line-2); font-weight: 500; }
