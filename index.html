@@ -382,6 +382,9 @@
   #cp-sum .row { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 10px 14px; border-bottom: 1px solid var(--line); }
   #cp-sum .row:last-child { border-bottom: 0; }
   #cp-sum .row > b { flex: none; font-variant-numeric: tabular-nums; }
+  table.izin td, table.izin th { text-align: center; }
+  table.izin td:first-child, table.izin th:first-child { text-align: left; }
+  table.izin input { width: 22px; height: 22px; min-height: 0; accent-color: var(--accent); }
   .cp-seg button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
   .rs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
   .rs-card { display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line);
@@ -448,15 +451,15 @@
   </div>
   <nav id="nav" class="nav hidden" aria-label="Menu utama">
     <button type="button" data-nav="hariini">Hari ini</button>
-    <button type="button" data-nav="lokasi">Hitung Stok</button>
-    <button type="button" data-nav="masuk">Barang Masuk</button>
-    <button type="button" data-nav="waste">Waste</button>
-    <button type="button" data-nav="produksi">Produksi</button>
+    <button type="button" data-nav="lokasi" data-izin="hitung">Hitung Stok</button>
+    <button type="button" data-nav="masuk" data-izin="masuk">Barang Masuk</button>
+    <button type="button" data-nav="waste" data-izin="waste">Waste</button>
+    <button type="button" data-nav="produksi" data-izin="produksi">Produksi</button>
     <button type="button" data-nav="resep">Resep</button>
-    <button type="button" data-nav="stok" class="role-mgr">Lihat Stok</button>
-    <button type="button" data-nav="reorder" class="role-mgr">Reorder</button>
-    <button type="button" data-nav="bayar" class="role-mgr">Pembayaran</button>
-    <button type="button" data-nav="laporan" class="role-mgr">Penjualan</button>
+    <button type="button" data-nav="stok" data-izin="stok">Lihat Stok</button>
+    <button type="button" data-nav="reorder" data-izin="reorder">Reorder</button>
+    <button type="button" data-nav="bayar" data-izin="bayar">Pembayaran</button>
+    <button type="button" data-nav="laporan" data-izin="penjualan">Penjualan</button>
     <button type="button" data-nav="pengaturan" class="role-owner">Pengaturan</button>
   </nav>
 </header>
@@ -509,7 +512,7 @@
       <summary><span class="acc-title">Kalibrasi terakhir</span><span class="acc-meta">setelan seduhan per resep</span></summary>
       <div class="acc-body" id="cal-list"></div>
     </details>
-    <details class="acc role-mgr" id="hi-atur" style="margin-top:18px;">
+    <details class="acc" data-izin="tugas_atur" id="hi-atur" style="margin-top:18px;">
       <summary><span class="acc-title">Atur daftar tugas</span><span class="acc-meta">manager</span></summary>
       <div class="acc-body">
         <div class="card">
@@ -538,7 +541,7 @@
     <h1>Resep</h1>
     <p class="muted">Resep standar bar dan catatan dial-in. Seduh, catat rasanya, ikuti sarannya.</p>
     <div id="rs-list"><p class="muted">Memuat resep...</p></div>
-    <button type="button" id="btn-rs-new" class="btn-light role-mgr" style="margin-top:8px;">Resep baru</button>
+    <button type="button" id="btn-rs-new" class="btn-light" data-izin="resep_ubah" style="margin-top:8px;">Resep baru</button>
     <details class="acc" id="cup" style="margin-top:22px;">
       <summary><span class="acc-title">Cupping biji kopi</span><span class="acc-meta">nilai 1–5</span></summary>
       <div class="acc-body">
@@ -589,7 +592,7 @@
     <h2>Riwayat seduhan</h2>
     <div id="rd-logs" class="row-list"></div>
 
-    <details class="acc role-mgr" id="rd-edit" style="margin-top:18px;">
+    <details class="acc" data-izin="resep_ubah" id="rd-edit" style="margin-top:18px;">
       <summary><span class="acc-title">Ubah resep</span><span class="acc-meta">manager</span></summary>
       <div class="acc-body"><div class="card" id="rf-form"></div></div>
     </details>
@@ -964,6 +967,18 @@
         <div id="set-users" class="row-list"></div>
       </div>
     </details>
+    <details class="acc" id="acc-izin">
+      <summary><span class="acc-title">Izin akses</span><span class="acc-meta">per level &amp; per staf</span></summary>
+      <div class="acc-body">
+        <p class="muted" style="margin-top:0;">Centang fitur yang boleh dipakai tiap level. Owner selalu boleh semua; Pengaturan hanya owner.</p>
+        <div class="table-wrap"><table class="izin"><thead><tr><th>Fitur</th><th>Staff</th><th>Manager</th></tr></thead><tbody id="iz-level"></tbody></table></div>
+        <div id="iz-msg" class="hidden"></div>
+        <button type="button" id="btn-iz-level" class="btn btn-block" style="margin-top:12px;">Simpan izin level</button>
+        <h2>Izin per staf</h2>
+        <p class="muted" style="margin-top:0;">Untuk staf yang izinnya berbeda dari levelnya. <b>Keluarkan dari semua HP</b>: staf wajib masuk lagi dengan PIN + kode email (misalnya HP hilang).</p>
+        <div id="iz-users" class="row-list"></div>
+      </div>
+    </details>
     <div id="set-err" class="err hidden"></div>
   </section>
 </div>
@@ -1090,7 +1105,9 @@
     function done() { pending--; if (pending <= 0) { pending = 0; show($('loading'), false); } }
     return attempt(0).then(function (d) { done(); return d; }, function (err) {
       done();
-      if (err.code === 'SESSION' && action !== 'login') { forceLogout(err.message); }
+      if (err.code === 'SESSION' && action !== 'login' && action !== 'resume') {
+        return autoMasuk(true).then(function () { return call(action, payload); }, function () { forceLogout(err.message); throw err; });
+      }
       throw err;
     });
   }
@@ -1156,6 +1173,8 @@
     $('who-name').textContent = state.user ? state.user.name : '';
     $('who-role').textContent = ROLE_LABEL[r] || '';
     Array.prototype.forEach.call(document.querySelectorAll('.role-mgr'), function (el) { show(el, r === 'manager' || r === 'owner'); });
+    var izin = (state.user && state.user.izin) || [];
+    Array.prototype.forEach.call(document.querySelectorAll('[data-izin]'), function (el) { show(el, izin.indexOf(el.getAttribute('data-izin')) >= 0); });
     Array.prototype.forEach.call(document.querySelectorAll('.role-owner'), function (el) { show(el, r === 'owner'); });
   }
 
@@ -1252,6 +1271,21 @@
     });
   }
 
+  // HP yang sudah verifikasi email: masuk otomatis (tanpa PIN & kode) selama tanda HP berlaku.
+  function autoMasuk(diam) {
+    var uid = sget('local', 'tc_last_user'), trust = uid && sget('local', 'tc_trust_' + uid);
+    if (!trust) return Promise.reject(new Error('no trust'));
+    return call('resume', { user_id: uid, trust: trust }).then(function (d) {
+      if (diam) {   // sesi habis di tengah kerja: lanjutkan di layar yang sama
+        sset('local', 'tc_trust_' + d.user.user_id, d.trust);
+        state.token = d.token; state.user = d.user; sset('session', 'tc_token', d.token); applyRole();
+      } else loginDone(d);
+      return d;
+    }).catch(function (e) {
+      if (e.code === 'NEED_LOGIN') sset('local', 'tc_trust_' + uid, null);
+      throw e;
+    });
+  }
   function forceLogout(text) {
     state.token = null; state.user = null; state.sessionId = null; state.ticket = null;
     state.mitems = null; state.products = null; state.lists = null;
@@ -1266,6 +1300,8 @@
 
   function doLogout() {
     var t = state.token;
+    var uid = sget('local', 'tc_last_user');
+    if (uid) sset('local', 'tc_trust_' + uid, null);   // Keluar = HP ini lupa; masuk lagi perlu PIN + kode email
     forceLogout('');
     if (t) {
       if (HAS_GAS) google.script.run.withFailureHandler(function () {}).api('logout', { token: t });
@@ -1790,7 +1826,49 @@
   function openPengaturan() {
     go('pengaturan');
     loadSettings();
+    loadIzin();
   }
+  var IZ = null;
+  function loadIzin() {
+    return call('getIzin').then(function (d) {
+      IZ = d;
+      $('iz-level').innerHTML = d.fitur.map(function (f) {
+        return '<tr><td>' + esc(f.label) + '</td>' + ['staff', 'manager'].map(function (r) {
+          return '<td><input type="checkbox" data-lv="' + f.key + '" data-role="' + r + '"' + (f[r] ? ' checked' : '') + ' aria-label="' + esc(f.label + ' untuk ' + r) + '"></td>';
+        }).join('') + '</tr>';
+      }).join('');
+      $('iz-users').innerHTML = d.users.map(function (u) {
+        return '<details class="row-acc"><summary><span class="row-main"><b>' + esc(u.name) + '</b><span class="muted"> · ' + esc(u.role) +
+          (u.override ? ' · izin khusus' : '') + (u.active ? '' : ' · nonaktif') + '</span></span></summary><div class="row-body">' +
+          d.fitur.map(function (f) {
+            return '<label class="check"><input type="checkbox" data-uiz="' + esc(u.user_id) + '" value="' + f.key + '"' + (u.izin.indexOf(f.key) >= 0 ? ' checked' : '') + '> ' + esc(f.label) + '</label>';
+          }).join('') +
+          '<div class="btn-row"><button type="button" class="btn" data-uiz-save="' + esc(u.user_id) + '">Simpan izin ' + esc(u.name) + '</button>' +
+          '<button type="button" class="btn-light" data-revoke="' + esc(u.user_id) + '">Keluarkan dari semua HP</button></div></div></details>';
+      }).join('') || '<p class="muted">Belum ada staf.</p>';
+    }).catch(function (e) { note('iz-msg', false, e.message); });
+  }
+  $('btn-iz-level').addEventListener('click', function () {
+    var level = {};
+    Array.prototype.forEach.call(document.querySelectorAll('[data-lv]'), function (c) {
+      var k = c.getAttribute('data-lv'); level[k] = level[k] || {}; level[k][c.getAttribute('data-role')] = c.checked;
+    });
+    call('saveIzinLevel', { level: level }).then(function () { note('iz-msg', true, 'Izin level tersimpan. Berlaku saat staf membuka aplikasi berikutnya.'); return loadIzin(); })
+      .catch(function (e) { note('iz-msg', false, e.message); });
+  });
+  $('iz-users').addEventListener('click', function (e) {
+    var sv = e.target.closest('[data-uiz-save]'), rv = e.target.closest('[data-revoke]');
+    if (sv) {
+      var uid = sv.getAttribute('data-uiz-save');
+      var allow = Array.prototype.filter.call(document.querySelectorAll('[data-uiz="' + uid + '"]'), function (c) { return c.checked; }).map(function (c) { return c.value; });
+      call('setUserIzin', { user_id: uid, allow: allow }).then(function () { toast('Izin tersimpan.'); return loadIzin(); }).catch(function (err) { toast(err.message, true); });
+    }
+    if (rv) {
+      var id = rv.getAttribute('data-revoke');
+      if (!confirm('Keluarkan staf ini dari semua HP? Ia harus masuk lagi dengan PIN dan kode email.')) return;
+      call('revokeDevices', { user_id: id }).then(function () { toast('Staf dikeluarkan dari semua HP.'); }).catch(function (err) { toast(err.message, true); });
+    }
+  });
 
   function loadSettings() {
     msg('set-err', '');
@@ -3005,7 +3083,7 @@
 
   // ==================== HARI INI (tugas harian) ====================
   var HI = { data: null };
-  function isMgr() { var r = state.user && state.user.role; return r === 'manager' || r === 'owner'; }
+  function isMgr() { return ((state.user && state.user.izin) || []).indexOf('tugas_atur') >= 0; }
   function openHariIni() {
     go('hariini');
     var d = new Date();
@@ -3366,10 +3444,9 @@
     call('whoami').then(function (d) {
       state.user = d.user; applyRole(); (location.hash === '#resep' ? openResep : openHariIni)();
       try { flushQueue(); } catch (e) { /* dikirim lagi nanti */ }
-    }).catch(function () { forceLogout(''); });
+    }).catch(function () { autoMasuk().catch(function () { forceLogout(''); }); });
   } else {
-    go('login');
-    loadLoginUsers();
+    autoMasuk().catch(function () { go('login'); loadLoginUsers(); });
   }
 })();
 </script>
