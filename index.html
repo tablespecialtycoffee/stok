@@ -1270,7 +1270,9 @@
   // Layar pertama: tautan dari portal (#resep, #jadwal, ...) dulu; selain itu tugas hari ini.
   function bukaPertama() {
     var h = location.hash.slice(1);
-    var f = { resep: openResep, jadwal: openJadwal, beranda: openBeranda, hariini: openHariIni }[h];
+    var nav = document.querySelector('#nav button[data-nav="' + h + '"]');
+    var boleh = nav && !nav.classList.contains('hidden');   // tombol menu tersembunyi = tidak punya izin
+    var f = h === 'beranda' ? openBeranda : boleh ? OPEN[h] : null;
     (f || openHariIni)();
   }
   function loginDone(d, baru) {
@@ -1365,6 +1367,7 @@
     var uid = sget('local', 'tc_last_user');
     if (uid) sset('local', 'tc_trust_' + uid, null);   // Keluar = HP ini lupa; masuk lagi perlu PIN + kode email
     forceLogout('');
+    if (!HAS_GAS && API_URL) setTimeout(function () { location.href = PORTAL; }, 300);   // di GitHub Pages: kembali ke layar masuk portal
     if (t) {
       if (HAS_GAS) google.script.run.withFailureHandler(function () {}).api('logout', { token: t });
       else viaFetch('logout', { token: t }).catch(function () {});
