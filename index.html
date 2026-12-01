@@ -1899,7 +1899,7 @@
       IZ = d;
       $('iz-level').innerHTML = d.fitur.map(function (f) {
         return '<tr><td>' + esc(f.label) + '</td>' + ['foh', 'boh', 'manager'].map(function (r) {
-          return '<td><input type="checkbox" data-lv="' + f.key + '" data-role="' + r + '"' + (f[r] ? ' checked' : '') + ' aria-label="' + esc(f.label + ' untuk ' + r.toUpperCase()) + '"></td>';
+          return '<td><input type="checkbox" data-lv="' + f.key + '" data-role="' + r + '"' + (f[r] ? ' checked' : '') + (f.tetap ? ' disabled' : '') + ' aria-label="' + esc(f.label + ' untuk ' + r.toUpperCase()) + '"></td>';
         }).join('') + '</tr>';
       }).join('');
       $('iz-users').innerHTML = d.users.map(function (u) {
@@ -1908,7 +1908,7 @@
           (u.role === 'staff' ? '<label for="tim-' + esc(u.user_id) + '">Tim</label><select id="tim-' + esc(u.user_id) + '" data-tim="' + esc(u.user_id) + '">' +
             ['FOH', 'BOH'].map(function (t) { return '<option value="' + t + '"' + (u.tim === t ? ' selected' : '') + '>' + (t === 'FOH' ? 'FOH (bar & depan)' : 'BOH (dapur)') + '</option>'; }).join('') + '</select>' : '') +
           d.fitur.map(function (f) {
-            return '<label class="check"><input type="checkbox" data-uiz="' + esc(u.user_id) + '" value="' + f.key + '"' + (u.izin.indexOf(f.key) >= 0 ? ' checked' : '') + '> ' + esc(f.label) + '</label>';
+            return '<label class="check"><input type="checkbox" data-uiz="' + esc(u.user_id) + '" value="' + f.key + '"' + (u.izin.indexOf(f.key) >= 0 ? ' checked' : '') + (f.tetap ? ' disabled' : '') + '> ' + esc(f.label) + '</label>';
           }).join('') +
           '<div class="btn-row"><button type="button" class="btn" data-uiz-save="' + esc(u.user_id) + '">Simpan izin ' + esc(u.name) + '</button>' +
           '<button type="button" class="btn-light" data-revoke="' + esc(u.user_id) + '">Keluarkan dari semua HP</button></div></div></details>';
