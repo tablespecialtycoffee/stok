@@ -1309,6 +1309,9 @@
   var PORTAL = 'https://tablespecialtycoffee.github.io/';
   function isStaf() { return !!state.user && state.user.role === 'staff'; }
   // Layar pertama: tautan dari portal (#resep, #jadwal, ...) dulu; selain itu tugas hari ini.
+  // Satu login untuk semua aplikasi: di GitHub Pages, belum masuk = ke layar masuk portal, lalu kembali ke sini.
+  var DI_PAGES = location.hostname === 'tablespecialtycoffee.github.io';
+  function kePortal() { location.replace(PORTAL + '?ke=' + encodeURIComponent(location.pathname + location.hash)); }
   function bukaPertama() {
     var h = location.hash.slice(1);
     var nav = document.querySelector('#nav button[data-nav="' + h + '"]');
@@ -1398,6 +1401,7 @@
     updateQueueBar();
     closeModal();
     showStep(false);
+    if (DI_PAGES) { kePortal(); return; }
     go('login');
     loadLoginUsers();
     msg('login-err', text || '');
@@ -1407,12 +1411,12 @@
     var t = state.token;
     var uid = sget('local', 'tc_last_user');
     if (uid) sset('local', 'tc_trust_' + uid, null);   // Keluar = HP ini lupa; masuk lagi perlu PIN + kode email
-    forceLogout('');
-    if (!HAS_GAS && API_URL) setTimeout(function () { location.href = PORTAL; }, 300);   // di GitHub Pages: kembali ke layar masuk portal
     if (t) {
       if (HAS_GAS) google.script.run.withFailureHandler(function () {}).api('logout', { token: t });
       else viaFetch('logout', { token: t }).catch(function () {});
     }
+    if (DI_PAGES) { sset('session', 'tc_token', null); setTimeout(function () { location.href = PORTAL; }, 300); return; }   // kembali ke layar masuk portal
+    forceLogout('');
   }
 
   // ---------- 2. PILIH LOKASI ----------
@@ -3707,7 +3711,7 @@
       try { flushQueue(); } catch (e) { /* dikirim lagi nanti */ }
     }).catch(function () { autoMasuk().catch(function () { forceLogout(''); }); });
   } else {
-    autoMasuk().catch(function () { go('login'); loadLoginUsers(); });
+    autoMasuk().catch(function () { if (DI_PAGES) kePortal(); else { go('login'); loadLoginUsers(); } });
   }
 })();
 </script>
