@@ -455,14 +455,11 @@
   @media (max-width: 899px) {
     body.masuk .topbar { position: sticky; top: 0; border-bottom: 1px solid var(--line); }
     body.masuk .topbar-in { padding: 8px 16px; }
-    body.masuk .nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; max-width: none; background: var(--surface);
-      border-top: 1px solid var(--line); padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); gap: 4px; }
+    body.masuk .nav { max-width: none; padding: 0 8px 6px; gap: 2px; overflow-x: auto; scrollbar-width: none; }
     body.masuk .nav button { min-height: 40px; padding: 8px 12px; border-radius: 8px; font-size: 15px; }
-    body.masuk .topbar::after { content: ""; position: fixed; right: 0; bottom: 0; width: 36px; height: 56px; z-index: 31; pointer-events: none;
-      background: linear-gradient(to right, transparent, var(--surface)); }
-    body.masuk .wrap { padding-bottom: 110px; }
+    body.masuk .wrap { padding-bottom: 32px; }
     body.masuk .sticky { top: var(--hdr, 52px); }
-    body.masuk .toast { bottom: 78px; }
+    body.masuk .toast { bottom: calc(78px + env(safe-area-inset-bottom)); }
   }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
@@ -1263,6 +1260,7 @@
 
   function applyRole() {
     var r = state.user ? state.user.role : '';
+    if (window.TCDock && r) TCDock.peran(r);
     $('who-name').textContent = state.user ? state.user.name : '';
     $('who-role').textContent = r === 'staff' && state.user.kelompok ? state.user.kelompok.toUpperCase() : (ROLE_LABEL[r] || '');
     Array.prototype.forEach.call(document.querySelectorAll('.role-mgr'), function (el) { show(el, r === 'manager' || r === 'owner'); });
@@ -1415,6 +1413,7 @@
       if (HAS_GAS) google.script.run.withFailureHandler(function () {}).api('logout', { token: t });
       else viaFetch('logout', { token: t }).catch(function () {});
     }
+    if (window.TCDock) TCDock.peran('');
     if (DI_PAGES) { sset('session', 'tc_token', null); setTimeout(function () { location.href = PORTAL; }, 300); return; }   // kembali ke layar masuk portal
     forceLogout('');
   }
@@ -3715,5 +3714,6 @@
   }
 })();
 </script>
+<script src="https://tablespecialtycoffee.github.io/dock.js"></script>
 </body>
 </html>
