@@ -1412,6 +1412,7 @@
   }
 
   function doLogout() {
+    if (window.confirm && !confirm('Keluar dari HP ini? Masuk lagi nanti perlu PIN dan kode email.')) return;
     var t = state.token;
     var uid = sget('local', 'tc_last_user');
     if (uid) sset('local', 'tc_trust_' + uid, null);   // Keluar = HP ini lupa; masuk lagi perlu PIN + kode email
