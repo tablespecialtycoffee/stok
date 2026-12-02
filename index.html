@@ -466,6 +466,8 @@
 </style>
 </head>
 <body>
+<div id="membuka" role="status" aria-live="polite" style="position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#F9F5ED;color:#302C2B;font:600 16px/1.4 'Instrument Sans','Segoe UI',system-ui,sans-serif"><style>@keyframes tcputar{to{transform:rotate(360deg)}}@media (prefers-color-scheme:dark){#membuka{background:#302C2B!important;color:#F9F5ED!important}}</style><span style="width:34px;height:34px;border-radius:50%;border:3px solid currentColor;border-right-color:transparent;animation:tcputar .8s linear infinite" aria-hidden="true"></span><span>Membuka Stok…</span></div>
+
 
 <!-- ============ TOP BAR (setelah login) ============ -->
 <header id="topbar" class="topbar hidden">
@@ -1243,7 +1245,9 @@
   var SCREENS = ['login', 'beranda', 'jadwal', 'hariini', 'resep', 'resepdetail', 'lokasi', 'hitung', 'print', 'masuk', 'bon', 'waste', 'produksi', 'stok', 'kartu', 'reorder', 'bayar', 'tagihan', 'laporan', 'pengaturan'];
   var NAV_OF = { resepdetail: 'resep', hitung: 'lokasi', print: 'lokasi', bon: 'masuk', kartu: 'stok', tagihan: 'bayar' };
   function go(name) {
+    if (name === 'login' && DI_PAGES) { kePortal(); return; }   // di Pages tidak ada layar masuk: satu login di portal
     SCREENS.forEach(function (s) { show($('screen-' + s), s === name); });
+    var m = document.getElementById('membuka'); if (m) m.remove();
     var loggedIn = name !== 'login';
     document.body.classList.toggle('masuk', loggedIn);
     show($('topbar'), loggedIn);
@@ -1322,7 +1326,7 @@
   function loginDone(d, baru) {
     if (d.trust) sset('local', 'tc_trust_' + d.user.user_id, d.trust);
     state.token = d.token; state.user = d.user; state.ticket = null;
-    sset('session', 'tc_token', d.token);
+    sset('local', 'tc_token', d.token);
     applyRole();
     // baru masuk dengan PIN: manager/owner ke halaman awal (Stok + Keuangan), staf ke tugas hari ini
     if (baru && !isStaf() && !location.hash) { location.href = PORTAL; return; }
@@ -1386,7 +1390,7 @@
     return call('resume', { user_id: uid, trust: trust }).then(function (d) {
       if (diam) {   // sesi habis di tengah kerja: lanjutkan di layar yang sama
         sset('local', 'tc_trust_' + d.user.user_id, d.trust);
-        state.token = d.token; state.user = d.user; sset('session', 'tc_token', d.token); applyRole();
+        state.token = d.token; state.user = d.user; sset('local', 'tc_token', d.token); applyRole();
       } else loginDone(d);
       return d;
     }).catch(function (e) {
@@ -1397,7 +1401,7 @@
   function forceLogout(text) {
     state.token = null; state.user = null; state.sessionId = null; state.ticket = null;
     state.mitems = null; state.products = null; state.lists = null;
-    sset('session', 'tc_token', null);
+    sset('local', 'tc_token', null);
     updateQueueBar();
     closeModal();
     showStep(false);
@@ -1416,7 +1420,7 @@
       else viaFetch('logout', { token: t }).catch(function () {});
     }
     if (window.TCDock) TCDock.peran('');
-    if (DI_PAGES) { sset('session', 'tc_token', null); setTimeout(function () { location.href = PORTAL; }, 300); return; }   // kembali ke layar masuk portal
+    if (DI_PAGES) { sset('local', 'tc_token', null); setTimeout(function () { location.href = PORTAL; }, 300); return; }   // kembali ke layar masuk portal
     forceLogout('');
   }
 
@@ -3705,7 +3709,7 @@
 
   // ---------- mulai ----------
   tickLock();
-  var saved = sget('session', 'tc_token');
+  var saved = sget('local', 'tc_token');
   if (saved) {
     state.token = saved;
     call('whoami').then(function (d) {
