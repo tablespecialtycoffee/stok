@@ -463,7 +463,8 @@
     body.masuk .toast { bottom: calc(78px + env(safe-area-inset-bottom)); }
   }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
-</style>
+    #tg-box { display: none !important; }   /* kirim bon lewat Telegram dimatikan: satu pintu di Keuangan */
+  </style>
 </head>
 <body>
 <div id="membuka" role="status" aria-live="polite" style="position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#F9F5ED;color:#302C2B;font:600 16px/1.4 'Instrument Sans','Segoe UI',system-ui,sans-serif"><style>@keyframes tcputar{to{transform:rotate(360deg)}}@media (prefers-color-scheme:dark){#membuka{background:#302C2B!important;color:#F9F5ED!important}}</style><span style="width:34px;height:34px;border-radius:50%;border:3px solid currentColor;border-right-color:transparent;animation:tcputar .8s linear infinite" aria-hidden="true"></span><span>Membuka Stok…</span></div>
@@ -754,8 +755,12 @@
   <!-- ============ BARANG MASUK ============ -->
   <section id="screen-masuk" class="hidden">
     <h1>Barang Masuk</h1>
-    <h2>Foto Bon</h2>
+    <h2>Bon dari Keuangan</h2>
     <div class="card">
+      <p style="margin:0 0 10px;">Foto bon sekarang hanya lewat <b>Kirim bon</b> (satu pintu, di aplikasi Keuangan). Bon bahan muncul di bawah ini untuk dicek: cocokkan barang yang datang, lalu konfirmasi supaya stok bertambah.</p>
+      <a class="btn btn-block" href="https://tablespecialtycoffee.github.io/keuangan/#kirimbon">Kirim bon</a>
+    </div>
+    <div class="card hidden" aria-hidden="true">   <!-- unggah foto bon lama: dimatikan, bon masuk lewat Keuangan -->
       <p class="muted" style="margin-top:0;">Foto struk/nota pembelian. Aplikasi membaca isinya, manager mengecek, baru stok bertambah.</p>
       <label class="photo-pick" for="bon-file">
         <span id="bon-pick-text">Ambil foto bon</span>
