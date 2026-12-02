@@ -458,6 +458,7 @@
     body.masuk .nav { max-width: none; padding: 0 8px 6px; gap: 2px; overflow-x: auto; scrollbar-width: none; }
     body.masuk .nav button { min-height: 40px; padding: 8px 12px; border-radius: 8px; font-size: 15px; }
     body.masuk .wrap { padding-bottom: 32px; }
+    #btn-atur span { display: none; }
     body.masuk .sticky { top: var(--hdr, 52px); }
     body.masuk .toast { bottom: calc(78px + env(safe-area-inset-bottom)); }
   }
@@ -471,6 +472,7 @@
   <div class="topbar-in">
     <div class="brand"><a id="brand-home" href="https://tablespecialtycoffee.github.io/" title="Kembali ke beranda">&lsaquo; Beranda<small>Table Coffee &middot; Stok</small></a></div>
     <div class="who"><b id="who-name"></b><span id="who-role" class="role"></span></div>
+    <button type="button" id="btn-atur" class="btn-ghost role-owner hidden" aria-label="Pengaturan" title="Pengaturan (owner)" style="display:inline-flex;align-items:center;gap:6px;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h0a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v0a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Pengaturan</span></button>
     <button type="button" id="btn-logout" class="btn-ghost">Keluar</button>
   </div>
   <nav id="nav" class="nav hidden" aria-label="Menu utama">
@@ -3228,6 +3230,7 @@
   $('btn-login').addEventListener('click', doLogin);
   $('pin').addEventListener('keydown', function (e) { if (e.key === 'Enter') doLogin(); });
   $('btn-logout').addEventListener('click', doLogout);
+  $('btn-atur').addEventListener('click', function () { openPengaturan(); });
   $('btn-end').addEventListener('click', endCount);
   $('btn-back').addEventListener('click', openLokasi);
   $('btn-stok-refresh').addEventListener('click', openStok);
