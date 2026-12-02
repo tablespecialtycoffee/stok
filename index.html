@@ -1049,7 +1049,7 @@
             <div class="grid2">
               <div><label for="u-name" style="margin-top:0;">Nama *</label><input id="u-name" maxlength="60"></div>
               <div><label for="u-role" style="margin-top:0;">Role *</label>
-                <select id="u-role"><option value="staff">staff</option><option value="manager">manager</option><option value="owner">owner</option></select></div>
+                <select id="u-role"><option value="staff">staff</option><option value="manager">manager</option><option value="owner">owner</option><option value="keuangan">keuangan (hanya Keuangan)</option></select></div>
               <div><label for="u-email">Gmail *</label><input id="u-email" type="email" maxlength="100" autocomplete="off" placeholder="nama@gmail.com"></div>
               <div><label for="u-pin">PIN (6 angka) *</label><input id="u-pin" type="tel" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off"></div>
             </div>
@@ -1102,7 +1102,7 @@
   'use strict';
 
   var UNIT_LABEL = { g: 'gram', ml: 'ml', pcs: 'pcs' };
-  var ROLE_LABEL = { staff: 'Staff', manager: 'Manager', owner: 'Owner' };
+  var ROLE_LABEL = { staff: 'Staff', manager: 'Manager', owner: 'Owner', keuangan: 'Keuangan' };
   var state = { token: null, user: null, sessionId: null, location: null, items: [], done: {}, stock: [], correcting: null };
 
   // ---------- helpers ----------
@@ -1267,6 +1267,7 @@
   function applyRole() {
     var r = state.user ? state.user.role : '';
     if (window.TCDock && r) TCDock.peran(r);
+    if (r === 'keuangan' && DI_PAGES) { location.replace(PORTAL + 'keuangan/#kasharian'); return; }   // akun rekap keuangan: tidak memakai aplikasi stok
     $('who-name').textContent = state.user ? state.user.name : '';
     $('who-role').textContent = r === 'staff' && state.user.kelompok ? state.user.kelompok.toUpperCase() : (ROLE_LABEL[r] || '');
     Array.prototype.forEach.call(document.querySelectorAll('.role-mgr'), function (el) { show(el, r === 'manager' || r === 'owner'); });
@@ -2108,8 +2109,8 @@
           '</div>' +
           (self ? '' : '<label for="role-' + esc(u.user_id) + '">Role</label>' +
           '<div class="set-row">' +
-            '<select id="role-' + esc(u.user_id) + '" class="grow" style="width:auto;">' + ['staff', 'manager', 'owner'].map(function (r) {
-              return '<option value="' + r + '"' + (u.role === r ? ' selected' : '') + '>' + r + '</option>';
+            '<select id="role-' + esc(u.user_id) + '" class="grow" style="width:auto;">' + ['staff', 'manager', 'owner', 'keuangan'].map(function (r) {
+              return '<option value="' + r + '"' + (u.role === r ? ' selected' : '') + '>' + (r === 'keuangan' ? 'keuangan (hanya Keuangan)' : r) + '</option>';
             }).join('') + '</select>' +
             '<button type="button" class="btn btn-small" data-setrole="' + esc(u.user_id) + '">Ganti role</button>' +
           '</div>') +
