@@ -110,6 +110,8 @@
   .nav button { flex: 0 0 auto; background: none; border: none; border-bottom: 2px solid transparent; border-radius: 0; color: var(--muted);
     font-weight: 500; font-size: 14px; min-height: 44px; padding: 8px 10px; white-space: nowrap; }
   .nav button:hover { color: var(--ink); }
+  .nav .nav-link { flex: 0 0 auto; display: inline-flex; align-items: center; color: var(--muted); font-weight: 500; font-size: 14px; min-height: 44px; padding: 8px 10px; white-space: nowrap; text-decoration: none; border-bottom: 2px solid transparent; }
+  .nav .nav-link:hover { color: var(--ink); }
   .nav button.active { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
 
   /* ===== Login ===== */
@@ -480,7 +482,7 @@
   </div>
   <nav id="nav" class="nav hidden" aria-label="Menu utama">
     <button type="button" data-nav="hariini">Hari ini</button>
-    <button type="button" data-nav="jadwal">Jadwal</button>
+    <a class="nav-link" href="https://tablespecialtycoffee.github.io/hr/#jadwal">Jadwal</a>
     <button type="button" data-nav="lokasi" data-izin="hitung">Hitung Stok</button>
     <button type="button" data-nav="masuk" data-izin="masuk">Barang Masuk</button>
     <button type="button" data-nav="waste" data-izin="waste">Waste</button>
@@ -539,7 +541,7 @@
       <button type="button" class="tile" data-go="waste" data-izin="waste">Waste</button>
       <button type="button" class="tile" data-go="produksi" data-izin="produksi">Prep / produksi</button>
       <button type="button" class="tile" data-go="resep" data-izin="resep">Resep</button>
-      <button type="button" class="tile" data-go="jadwal">Jadwal shift</button>
+      <a class="tile" href="https://tablespecialtycoffee.github.io/hr/#jadwal" style="text-decoration:none">Jadwal shift</a>
     </div>
   </section>
 
@@ -1045,7 +1047,12 @@
       </div>
     </details>
 
-    <details class="acc" id="acc-users">
+    <div class="card" style="margin-top:6px">
+      <b>Orang, PIN &amp; izin pindah ke aplikasi Orang &amp; shift</b>
+      <p class="muted" style="margin:6px 0 12px">Tambah orang, ganti peran atau tim, reset PIN, izin akses, dan jadwal shift sekarang diatur di sana.</p>
+      <a class="btn btn-block" href="https://tablespecialtycoffee.github.io/hr/#tim">Buka Orang &amp; shift</a>
+    </div>
+    <details class="acc hidden" id="acc-users" aria-hidden="true">
       <summary><span class="acc-title">User &amp; PIN</span><span class="acc-meta" id="acc-users-meta"></span></summary>
       <div class="acc-body">
         <details class="acc acc-inner">
@@ -1066,7 +1073,7 @@
         <div id="set-users" class="row-list"></div>
       </div>
     </details>
-    <details class="acc" id="acc-izin">
+    <details class="acc hidden" id="acc-izin" aria-hidden="true">
       <summary><span class="acc-title">Izin akses</span><span class="acc-meta">per level &amp; per staf</span></summary>
       <div class="acc-body">
         <p class="muted" style="margin-top:0;">Centang fitur yang boleh dipakai tiap kelompok. FOH = bar &amp; area depan, BOH = dapur. Owner selalu boleh semua; Pengaturan hanya owner.</p>
@@ -1324,6 +1331,7 @@
   function kePortal() { location.replace(PORTAL + '?ke=' + encodeURIComponent(location.pathname + location.hash)); }
   function bukaPertama() {
     var h = location.hash.slice(1);
+    if (h === 'jadwal' && DI_PAGES) { location.replace(PORTAL + 'hr/#jadwal'); return; }   // jadwal pindah ke aplikasi Orang & shift
     var nav = document.querySelector('#nav button[data-nav="' + h + '"]');
     var boleh = nav && !nav.classList.contains('hidden');   // tombol menu tersembunyi = tidak punya izin
     var f = h === 'beranda' ? openBeranda : boleh ? OPEN[h] : null;
@@ -3584,7 +3592,7 @@
     var f = OPEN[b.getAttribute('data-go')]; if (f) f();
   });
   $('br-tugas').addEventListener('click', function () { openHariIni(); });
-  $('br-jadwal').addEventListener('click', function () { openJadwal(); });
+  $('br-jadwal').addEventListener('click', function () { location.href = 'https://tablespecialtycoffee.github.io/hr/#jadwal'; });
   // "‹ Beranda": staf ke beranda timnya; manager & owner ke halaman awal (Stok + Keuangan)
   $('brand-home').addEventListener('click', function (e) { if (isStaf()) { e.preventDefault(); openBeranda(); } });
   $('loc-list').addEventListener('click', function (e) {
