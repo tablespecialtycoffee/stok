@@ -359,6 +359,18 @@
   .hi-progress { display: flex; align-items: center; gap: 12px; margin: 6px 0 18px; font-size: 14px; }
   .hi-bar { flex: 1; height: 8px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
   .hi-bar span { display: block; height: 100%; background: var(--ok); transition: width .3s ease-out; }
+  .tg-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; }
+  .tg-head p { margin: 0; }
+  .tg-sec { margin: 0 0 14px; }
+  .tg-sec h4 { margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  #tg-list .row.sel { background: var(--surface-2); box-shadow: inset 3px 0 0 var(--accent); }
+  #tg-list .row.off b { color: var(--muted); }
+  #tg-form h3 { margin: 0 0 4px; }
+  .lbl { display: block; margin-top: 12px; font-weight: 600; font-size: 14px; }
+  .tg-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 6px; }
+  .tg-days button { min-height: 44px; padding: 4px 0; background: var(--surface); border: 1px solid var(--line-2); color: var(--ink); font-weight: 600; font-size: 14px; }
+  .tg-days .tg-all { grid-column: 1 / -1; }
+  .tg-days button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
   .hi-group h2 { display: flex; justify-content: space-between; align-items: baseline; }
   .hi-left { text-transform: none; letter-spacing: 0; font-weight: 500; }
   .task { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; background: var(--surface); border-bottom: 1px solid var(--line); }
@@ -580,25 +592,30 @@
     <details class="acc" data-izin="tugas_atur" id="hi-atur" style="margin-top:18px;">
       <summary><span class="acc-title">Atur daftar tugas</span><span class="acc-meta">manager</span></summary>
       <div class="acc-body">
-        <div class="card">
-          <input type="hidden" id="tg-id">
-          <label for="tg-shift">Bagian</label>
-          <select id="tg-shift"><option value="BUKA">Buka toko</option><option value="SELAMA_BUKA">Selama buka</option><option value="TUTUP">Tutup toko</option><option value="MINGGUAN">Mingguan</option></select>
+        <div class="tg-head"><p class="muted" id="tg-count"></p><button type="button" id="btn-tg-new" class="btn-light">+ Tugas baru</button></div>
+        <div id="tg-list"></div>
+        <div class="card" id="tg-form">
+          <h3 id="tg-form-title">Tugas baru</h3>
+          <input type="hidden" id="tg-id"><input type="hidden" id="tg-days">
           <label for="tg-title">Nama tugas</label>
           <input id="tg-title" maxlength="80" placeholder="contoh: Cek suhu chiller">
           <label for="tg-detail">Penjelasan (boleh kosong)</label>
-          <input id="tg-detail" maxlength="300">
-          <label for="tg-days">Hari (kosong = setiap hari; 1 = Senin ... 7 = Minggu)</label>
-          <input id="tg-days" inputmode="numeric" placeholder="contoh: 1,4">
+          <input id="tg-detail" maxlength="300" placeholder="contoh: catat di buku suhu">
+          <label for="tg-shift">Bagian</label>
+          <select id="tg-shift"><option value="BUKA">Buka toko</option><option value="SELAMA_BUKA">Selama buka</option><option value="TUTUP">Tutup toko</option><option value="MINGGUAN">Mingguan</option></select>
+          <span class="lbl" id="tg-days-lbl">Hari</span>
+          <div class="tg-days" role="group" aria-labelledby="tg-days-lbl">
+            <button type="button" data-d="" class="tg-all">Setiap hari</button>
+            <button type="button" data-d="1" aria-label="Senin">Sen</button><button type="button" data-d="2" aria-label="Selasa">Sel</button><button type="button" data-d="3" aria-label="Rabu">Rab</button><button type="button" data-d="4" aria-label="Kamis">Kam</button><button type="button" data-d="5" aria-label="Jumat">Jum</button><button type="button" data-d="6" aria-label="Sabtu">Sab</button><button type="button" data-d="7" aria-label="Minggu">Min</button>
+          </div>
           <label for="tg-tim">Untuk tim</label>
           <select id="tg-tim"><option value="FOH">FOH (bar &amp; depan)</option><option value="BOH">BOH (dapur)</option><option value="">Semua tim</option></select>
-          <label for="tg-role">Dicentang oleh</label>
+          <label for="tg-role">Siapa yang mencentang</label>
           <select id="tg-role"><option value="staff">Semua staf</option><option value="manager">Manager / owner saja</option></select>
-          <label class="check"><input type="checkbox" id="tg-active" checked> Aktif</label>
+          <label class="check"><input type="checkbox" id="tg-active" checked> Aktif (muncul di daftar Hari ini)</label>
           <div id="tg-msg" class="hidden"></div>
-          <div class="btn-row"><button type="button" id="btn-tg-save" class="btn">Simpan tugas</button><button type="button" id="btn-tg-new" class="btn-light">Tugas baru</button></div>
+          <div class="btn-row"><button type="button" id="btn-tg-save" class="btn">Simpan tugas</button><button type="button" id="btn-tg-cancel" class="btn-light hidden">Batal ubah</button></div>
         </div>
-        <div id="tg-list" class="row-list"></div>
       </div>
     </details>
   </section>
@@ -3411,30 +3428,71 @@
       .then(function () { btn.disabled = false; });
   });
   $('ho-text').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('btn-ho').click(); });
+  var TG_LBL = { BUKA: 'Buka toko', SELAMA_BUKA: 'Selama buka', TUTUP: 'Tutup toko', MINGGUAN: 'Mingguan' };
+  var HARI_PENDEK = ['', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+  function teksHari(days) {
+    if (!days) return 'setiap hari';
+    return String(days).split(',').map(function (d) { return HARI_PENDEK[Number(d)] || d; }).join(', ');
+  }
   function renderTemplates(list) {
-    var lbl = { BUKA: 'Buka', SELAMA_BUKA: 'Selama buka', TUTUP: 'Tutup', MINGGUAN: 'Mingguan' };
-    $('tg-list').innerHTML = list.map(function (t) {
-      return '<button type="button" class="row" data-tg="' + esc(t.task_id) + '"' + (t.active ? '' : ' style="opacity:.55"') + '><span class="row-main"><b>' + esc(t.title) + '</b>' +
-        '<span class="muted"> · ' + esc(lbl[t.shift] || t.shift) + (t.days ? ' · hari ' + esc(t.days) : '') + (t.tim ? ' · ' + esc(t.tim) : ' · semua tim') + (t.role === 'manager' ? ' · manager' : '') + (t.active ? '' : ' · nonaktif') + '</span></span></button>';
+    var aktif = list.filter(function (t) { return t.active; }).length;
+    $('tg-count').textContent = list.length ? aktif + ' tugas aktif' + (list.length > aktif ? ', ' + (list.length - aktif) + ' nonaktif' : '') : 'Belum ada tugas.';
+    var cur = $('tg-id').value;
+    $('tg-list').innerHTML = ['BUKA', 'SELAMA_BUKA', 'TUTUP', 'MINGGUAN'].map(function (sh) {
+      var isi = list.filter(function (t) { return t.shift === sh; });
+      if (!isi.length) return '';
+      return '<div class="tg-sec"><h4>' + TG_LBL[sh] + '</h4><div class="row-list">' + isi.map(function (t) {
+        var info = [teksHari(t.days), t.tim || 'semua tim', t.role === 'manager' ? 'manager saja' : ''].filter(Boolean).join(' · ');
+        return '<button type="button" class="row' + (t.active ? '' : ' off') + (t.task_id === cur ? ' sel' : '') + '" data-tg="' + esc(t.task_id) + '">' +
+          '<span class="row-main"><b>' + esc(t.title) + '</b><span class="muted">' + esc(info) + '</span></span>' +
+          (t.active ? '' : '<span class="tag-off">nonaktif</span>') + '</button>';
+      }).join('') + '</div></div>';
     }).join('');
   }
+  function setHari(days) {
+    $('tg-days').value = days || '';
+    var on = (days || '').split(',').filter(Boolean);
+    Array.prototype.forEach.call(document.querySelectorAll('.tg-days button'), function (b) {
+      var d = b.getAttribute('data-d');
+      b.setAttribute('aria-pressed', (d ? on.indexOf(d) >= 0 : !on.length) ? 'true' : 'false');
+    });
+  }
+  document.querySelector('.tg-days').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    var d = b.getAttribute('data-d');
+    if (!d) { setHari(''); return; }
+    var on = $('tg-days').value.split(',').filter(Boolean), k = on.indexOf(d);
+    if (k >= 0) on.splice(k, 1); else on.push(d);
+    setHari(on.sort().join(','));
+  });
   function isiFormTugas(t) {
     $('tg-id').value = t ? t.task_id : ''; $('tg-shift').value = t ? t.shift : 'BUKA'; $('tg-title').value = t ? t.title : '';
-    $('tg-detail').value = t ? t.detail : ''; $('tg-days').value = t ? t.days : ''; $('tg-role').value = t ? t.role : 'staff'; $('tg-tim').value = t ? t.tim : 'FOH';
+    $('tg-detail').value = t ? t.detail : ''; setHari(t ? t.days : ''); $('tg-role').value = t ? t.role : 'staff'; $('tg-tim').value = t ? t.tim : 'FOH';
     $('tg-active').checked = t ? t.active : true; $('tg-msg').className = 'hidden';
+    $('tg-form-title').textContent = t ? 'Ubah tugas' : 'Tugas baru';
+    $('btn-tg-save').textContent = t ? 'Simpan perubahan' : 'Tambah tugas';
+    show($('btn-tg-cancel'), !!t);
+    if (HI.data && HI.data.templates) renderTemplates(HI.data.templates);
   }
   $('tg-list').addEventListener('click', function (e) {
     var b = e.target.closest('button[data-tg]'); if (!b) return;
     isiFormTugas((HI.data.templates || []).filter(function (t) { return t.task_id === b.getAttribute('data-tg'); })[0]);
-    $('tg-title').focus();
+    $('tg-form').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    $('tg-title').focus({ preventScroll: true });
   });
-  $('btn-tg-new').addEventListener('click', function () { isiFormTugas(null); $('tg-title').focus(); });
+  $('btn-tg-new').addEventListener('click', function () { isiFormTugas(null); $('tg-form').scrollIntoView({ behavior: 'smooth', block: 'start' }); $('tg-title').focus({ preventScroll: true }); });
+  $('btn-tg-cancel').addEventListener('click', function () { isiFormTugas(null); });
   $('btn-tg-save').addEventListener('click', function () {
+    var btn = $('btn-tg-save'), ubah = !!$('tg-id').value;
+    if (!$('tg-title').value.trim()) { note('tg-msg', false, 'Isi nama tugas dulu.'); $('tg-title').focus(); return; }
+    btn.disabled = true;
     call('saveTask', { task_id: $('tg-id').value, shift: $('tg-shift').value, title: $('tg-title').value, detail: $('tg-detail').value,
                        days: $('tg-days').value, role: $('tg-role').value, tim: $('tg-tim').value, active: $('tg-active').checked })
-      .then(function () { note('tg-msg', true, 'Tugas tersimpan.'); isiFormTugas(null); return call('getTodayTasks').then(renderHariIni); })
-      .catch(function (e) { note('tg-msg', false, e.message); });
+      .then(function () { var nama = $('tg-title').value.trim(); isiFormTugas(null); note('tg-msg', true, (ubah ? 'Perubahan tersimpan: ' : 'Tugas ditambahkan: ') + nama + '.'); return call('getTodayTasks').then(renderHariIni); })
+      .catch(function (e) { note('tg-msg', false, e.message); })
+      .then(function () { btn.disabled = false; });
   });
+  isiFormTugas(null);
 
   // ==================== RESEP & CATATAN BREWING ====================
   var RS = { data: null, cur: null, taste: '' };
