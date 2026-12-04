@@ -2982,7 +2982,7 @@
       if (d.photo) $('bon-photo').src = 'data:image/jpeg;base64,' + d.photo;
       var warn = [];
       if (d.duplicates.length) warn.push('Kemungkinan bon ganda: supplier, tanggal, dan total sama dengan ' + d.duplicates.join(', ') + '.');
-      if (d.status === 'MENUNGGU' && !d.can_confirm) warn.push('Bon ini Anda kirim sendiri. Konfirmasi harus oleh manager lain atau owner.');
+      if (d.status === 'MENUNGGU' && !d.can_confirm) warn.push('Bon ini Anda kirim sendiri. Konfirmasi harus oleh manager atau owner.');
       $('bon-warn').innerHTML = warn.map(function (w) { return '<div class="err" style="margin:0 0 10px;">' + esc(w) + '</div>'; }).join('');
       $('bon-sup').innerHTML = '<option value="">- pilih supplier / toko -</option>' + d.suppliers.map(function (s) {
         return '<option value="' + esc(s.supplier_id) + '">' + esc(s.name) + '</option>';
