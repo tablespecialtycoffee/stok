@@ -508,6 +508,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 img,video,canvas,svg{max-width:100%}
 @media (max-width:700px){input,select,textarea{font-size:16px!important}}
 </style>
+<script src="https://tablespecialtycoffee.github.io/cepat.js?v=1"></script>
 </head>
 <body>
 <div id="membuka" role="status" aria-live="polite" style="position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#F9F5ED;color:#302C2B;font:600 16px/1.4 'Instrument Sans','Segoe UI',system-ui,sans-serif"><style>@keyframes tcputar{to{transform:rotate(360deg)}}@media (prefers-color-scheme:dark){#membuka{background:#302C2B!important;color:#F9F5ED!important}}</style><span style="width:34px;height:34px;border-radius:50%;border:3px solid currentColor;border-right-color:transparent;animation:tcputar .8s linear infinite" aria-hidden="true"></span><span>Membuka Stok…</span></div>
@@ -1229,8 +1230,20 @@ img,video,canvas,svg{max-width:100%}
   var pending = 0;
   // Server sibuk (LockService penuh, kode BUSY) -> belum ada yang ditulis, jadi aman dicoba ulang otomatis.
   var BUSY_RETRY_MS = [1500, 3000, 5000];
+  var C = HAS_GAS ? null : window.TCCepat;   // data dari HP dulu + kotak kirim (cepat.js); tanpa itu semua tetap lewat server
   function call(action, payload) {
-    pending++; show($('loading'), true);
+    return C ? C.bungkus('stok', action, payload, function () { return callServer(action, payload, true); }) : callServer(action, payload);
+  }
+  // Simpan di HP lalu kirim di belakang. balik(e) dipanggil bila server menolak, supaya isian bisa dikembalikan.
+  function latar(action, payload, label, balik) {
+    if (!C) return call(action, Object.assign({ client_id: newClientId() }, payload)).then(function (d) { return { hasil: Promise.resolve(d), langsung: true }; });
+    return C.antre({ server: 'stok', aksi: action, data: payload, label: label }).then(function (r) {
+      if (balik) r.hasil.catch(function (e) { if (balik(e) !== false) C.hapus(r.id); });
+      return r;
+    });
+  }
+  function callServer(action, payload, diam) {   // diam: status sudah tampil di baris "Perbarui"
+    pending++; if (!diam) show($('loading'), true);
     var data = Object.assign({ token: state.token }, payload || {});
     function once() {
       if (!HAS_GAS) return viaFetch(action, data);
@@ -1262,7 +1275,7 @@ img,video,canvas,svg{max-width:100%}
     return attempt(0).then(function (d) { done(); return d; }, function (err) {
       done();
       if (err.code === 'SESSION' && action !== 'login' && action !== 'resume') {
-        return autoMasuk(true).then(function () { return call(action, payload); }, function () { forceLogout(err.message); throw err; });
+        return autoMasuk(true).then(function () { return callServer(action, payload, diam); }, function () { forceLogout(err.message); throw err; });
       }
       throw err;
     });
@@ -1310,8 +1323,10 @@ img,video,canvas,svg{max-width:100%}
     if (name === 'login' && DI_PAGES) { kePortal(); return; }   // di Pages tidak ada layar masuk: satu login di portal
     SCREENS.forEach(function (s) { show($('screen-' + s), s === name); });
     var m = document.getElementById('membuka'); if (m) m.remove();
+    state.layar = name; state.ulang = null;
     var loggedIn = name !== 'login';
     document.body.classList.toggle('masuk', loggedIn);
+    if (C) C.layar(name);
     show($('topbar'), loggedIn);
     show($('nav'), loggedIn);
     var navKey = NAV_OF[name] || name;
@@ -1396,6 +1411,7 @@ img,video,canvas,svg{max-width:100%}
     if (d.trust) sset('local', 'tc_trust_' + d.user.user_id, d.trust);
     state.token = d.token; state.user = d.user; state.ticket = null;
     sset('local', 'tc_token', d.token);
+    if (C) C.saya('whoami', d.user);
     applyRole();
     // baru masuk dengan PIN: manager/owner ke halaman awal (Stok + Keuangan), staf ke tugas hari ini
     if (baru && !isStaf() && !location.hash) { location.href = PORTAL; return; }
@@ -1474,14 +1490,16 @@ img,video,canvas,svg{max-width:100%}
     updateQueueBar();
     closeModal();
     showStep(false);
-    if (DI_PAGES) { kePortal(); return; }
+    if (DI_PAGES) { if (C) C.keluar().then(kePortal); else kePortal(); return; }
+    if (C) C.keluar();
     go('login');
     loadLoginUsers();
     msg('login-err', text || '');
   }
 
   function doLogout() {
-    if (window.confirm && !confirm('Keluar dari HP ini? Masuk lagi nanti perlu PIN dan kode email.')) return;
+    if (window.confirm && !confirm('Keluar dari HP ini? Masuk lagi nanti perlu PIN dan kode email.' + (C ? C.teksKeluar() : ''))) return;
+    if (C) C.keluar();
     var t = state.token;
     var uid = sget('local', 'tc_last_user');
     if (uid) sset('local', 'tc_trust_' + uid, null);   // Keluar = HP ini lupa; masuk lagi perlu PIN + kode email
@@ -1510,10 +1528,12 @@ img,video,canvas,svg{max-width:100%}
     setCountMode(state.countMode);
     msg('loc-err', '');
     $('loc-list').innerHTML = '<p class="muted">Memuat lokasi...</p>';
-    call('startCount').then(function (d) {
-      state.sessionId = d.count_session_id;
-      return call('getLocations');
-    }).then(function (d) {
+    var sudah = false;
+    if (C) C.intip('stok', 'getLocations').then(function (d) { if (d && state.layar === 'lokasi' && !sudah) { state.locs = d.locations; renderLocations(); } });
+    state.siapHitung = call('startCount').then(function (d) { state.sessionId = d.count_session_id; });
+    state.siapHitung.then(function () { return call('getLocations'); }).then(function (d) {
+      sudah = true;
+      if (state.layar !== 'lokasi') return;
       state.locs = d.locations;
       $('sess-id').textContent = 'Sesi: ' + (d.count_session_id || '');
       renderLocations();
@@ -1550,13 +1570,14 @@ img,video,canvas,svg{max-width:100%}
   // ---------- 3. HITUNG STOK ----------
   function openHitung(location) {
     state.location = location;
-    go('hitung');
+    go('hitung'); state.ulang = function () { openHitung(location); };
     msg('hitung-err', '');
     $('hitung-title').textContent = (state.countMode === 'daily' ? 'Harian: ' : 'Hitung: ') + (location || 'tanpa lokasi');
     $('item-list').innerHTML = '<p class="muted">Memuat item...</p>';
     $('hitung-search').value = '';
     $('hitung-todo').setAttribute('aria-pressed', 'false');
-    call('getCountList', { location: location, mode: state.countMode }).then(function (d) {
+    // lokasi dipilih dari data HP sebelum sesi opname siap: tunggu sesinya dulu
+    (state.sessionId || !state.siapHitung ? Promise.resolve() : state.siapHitung).then(function () { return call('getCountList', { location: location, mode: state.countMode }); }).then(function (d) {
       state.items = d.items; state.done = d.done || {}; state.queued = {}; state.pending = {};
       // hitungan yang masih di antrian HP untuk lokasi ini juga dianggap sudah dihitung
       myQueue().forEach(function (q) { if (q.location === location && !state.done[q.item_id]) state.queued[q.item_id] = q.time; });
@@ -1940,7 +1961,7 @@ img,video,canvas,svg{max-width:100%}
   // ---------- KARTU STOK ----------
   function openKartu(itemId) {
     state.cardItem = itemId;
-    go('kartu');
+    go('kartu'); state.ulang = function () { openKartu(itemId); };
     msg('kartu-msg', '');
     $('kartu-title').textContent = 'Kartu Stok';
     $('kartu-meta').textContent = '';
@@ -2289,11 +2310,11 @@ img,video,canvas,svg{max-width:100%}
   function note(id, ok, text) { var el = $(id); el.className = ok ? 'okmsg' : 'err'; el.textContent = text; }
 
   function loadMovementItems() {
-    if (state.mitems) return Promise.resolve(state.mitems);
+    if (state.mitems && !C) return Promise.resolve(state.mitems);
     return call('getMovementItems').then(function (list) { state.mitems = list; return list; });
   }
   function loadLists() {
-    if (state.lists) return Promise.resolve(state.lists);
+    if (state.lists && !C) return Promise.resolve(state.lists);
     return call('getLists').then(function (d) { state.lists = d; return d; });
   }
   function itemOptions(list, q) {
@@ -2637,7 +2658,7 @@ img,video,canvas,svg{max-width:100%}
 
   function openTagihan(type, id) {
     state.payDoc = { type: type, id: id };
-    go('tagihan');
+    go('tagihan'); state.ulang = function () { openTagihan(type, id); };
     $('tg-title').textContent = id; $('tg-status').innerHTML = ''; $('tg-meta').textContent = '';
     $('tg-body').innerHTML = '<p class="muted">Memuat...</p>'; $('tg-pays').innerHTML = '';
     $('pay-msg').className = 'hidden';
@@ -2972,6 +2993,15 @@ img,video,canvas,svg{max-width:100%}
   function sendBon() {
     if (!state.bonImage || $('btn-bon-send').disabled) return;
     $('btn-bon-send').disabled = true;
+    if (C) {
+      C.antre({ server: 'stok', aksi: 'uploadBon', lajur: 'bon', label: 'Bon bahan' + ($('bon-note').value.trim() ? ', ' + $('bon-note').value.trim() : ''),
+                data: { image: state.bonImage, po_id: $('bon-po').value, note: $('bon-note').value } }).then(function () {
+        state.bonImage = null; $('bon-file').value = ''; $('bon-note').value = '';
+        show($('bon-preview'), false); $('bon-pick-text').textContent = 'Ambil foto bon';
+        note('bon-msg', true, 'Bon tersimpan di HP dan sedang dikirim. Anda boleh foto bon berikutnya atau pindah layar.');
+      }).catch(function (e) { $('btn-bon-send').disabled = false; note('bon-msg', false, e.message); });
+      return;
+    }
     $('btn-bon-send').textContent = 'Mengirim & membaca bon...';
     call('uploadBon', { image: state.bonImage, po_id: $('bon-po').value, note: $('bon-note').value }).then(function (d) {
       $('btn-bon-send').textContent = 'Kirim Bon';
@@ -3022,7 +3052,7 @@ img,video,canvas,svg{max-width:100%}
   function bonMoney(v) { var s = String(v == null ? '' : v).replace(/[.\s]/g, ''); return /^\d+$/.test(s) ? Number(s) : null; }
 
   function openBon(id) {
-    go('bon');
+    go('bon'); state.ulang = function () { openBon(id); };
     $('bon-lines').innerHTML = '<p class="muted">Memuat bon...</p>';
     $('bon-warn').innerHTML = ''; msg('bon-msg2', '');
     $('bon-photo').removeAttribute('src'); $('bon-photo').classList.remove('zoom');
@@ -3452,6 +3482,18 @@ img,video,canvas,svg{max-width:100%}
     var b = e.target.closest('button.tick'); if (!b || b.disabled) return;
     var row = b.closest('.task'), done = row.classList.contains('done');
     var id = b.getAttribute('data-task'), log = b.getAttribute('data-log');
+    if (C) {
+      var it = null;
+      HI.data.groups.forEach(function (g) { g.items.forEach(function (x) { if (x.task_id === id) it = x; }); });
+      if (!it) return;
+      if (done && !it.log_id) { toast('Centang ini masih dikirim. Coba lagi beberapa detik lagi.', true); return; }
+      it.done = !done; it.log_id = ''; it.note = ''; it.by = state.user.name; HI.data.done += done ? -1 : 1;
+      it.time = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Pontianak', hour: '2-digit', minute: '2-digit' }).format(new Date());
+      renderHariIni(HI.data); C.ubah('stok', 'getTodayTasks', undefined, HI.data);
+      latar(done ? 'undoTask' : 'doTask', done ? { log_id: log } : { task_id: id }, (done ? 'Batal centang: ' : 'Centang: ') + it.title)
+        .catch(function (err) { toast('Belum tersimpan: ' + err.message, true); openHariIni(); });
+      return;
+    }
     row.classList.toggle('done', !done); b.setAttribute('aria-pressed', !done ? 'true' : 'false');   // langsung terlihat
     b.disabled = true;
     (done ? call('undoTask', { log_id: log }) : call('doTask', { task_id: id, client_id: newClientId() }))
@@ -3461,8 +3503,13 @@ img,video,canvas,svg{max-width:100%}
   $('btn-ho').addEventListener('click', function () {
     var t = $('ho-text').value.trim(); if (!t) { $('ho-text').focus(); return; }
     var btn = $('btn-ho'); btn.disabled = true;
-    call('addHandover', { text: t, client_id: newClientId() })
-      .then(function () { $('ho-text').value = ''; return call('getTodayTasks').then(renderHariIni); })
+    latar('addHandover', { text: t }, 'Pesan shift', function () { if ($('ho-text').value) return false; $('ho-text').value = t; })
+      .then(function (r) {
+        $('ho-text').value = '';
+        if (r.langsung) return call('getTodayTasks').then(renderHariIni);
+        HI.data.handover = [{ when: 'baru saja', by: state.user.name, text: t }].concat(HI.data.handover || []);
+        renderHariIni(HI.data); return C.ubah('stok', 'getTodayTasks', undefined, HI.data);
+      })
       .catch(function (e) { toast('Belum terkirim: ' + e.message, true); })
       .then(function () { btn.disabled = false; });
   });
@@ -3537,9 +3584,16 @@ img,video,canvas,svg{max-width:100%}
     var btn = $('btn-tg-save'), ubah = !!$('tg-id').value;
     if (!$('tg-title').value.trim()) { note('tg-msg', false, 'Isi nama tugas dulu.'); $('tg-title').focus(); return; }
     btn.disabled = true;
-    call('saveTask', { task_id: $('tg-id').value, shift: $('tg-shift').value, title: $('tg-title').value, detail: $('tg-detail').value,
-                       days: $('tg-days').value, role: $('tg-role').value, tim: $('tg-tim').value, active: $('tg-active').checked })
-      .then(function () { var nama = $('tg-title').value.trim(); tutupFormTugas(); note('tg-msg', true, (ubah ? 'Perubahan tersimpan: ' : 'Tugas ditambahkan: ') + nama + '.'); return call('getTodayTasks').then(renderHariIni); })
+    var isi = { task_id: $('tg-id').value, shift: $('tg-shift').value, title: $('tg-title').value, detail: $('tg-detail').value,
+                days: $('tg-days').value, role: $('tg-role').value, tim: $('tg-tim').value, active: $('tg-active').checked };
+    latar('saveTask', isi, 'Tugas ' + isi.title.trim(), function (e) {
+      if (state.layar !== 'hariini' || !$('tg-form').classList.contains('hidden')) return false;
+      isiFormTugas(isi.task_id ? isi : null);
+      $('tg-id').value = isi.task_id; $('tg-shift').value = isi.shift; $('tg-title').value = isi.title; $('tg-detail').value = isi.detail;
+      $('tg-days').value = isi.days; $('tg-role').value = isi.role; $('tg-tim').value = isi.tim; $('tg-active').checked = isi.active;
+      bukaFormTugas(); note('tg-msg', false, e.message);
+    })
+      .then(function (r) { if (!r.langsung) { tutupFormTugas(); note('tg-msg', true, 'Disimpan: ' + isi.title.trim() + '. Daftar ikut berubah setelah terkirim.'); return; } var nama = $('tg-title').value.trim(); tutupFormTugas(); note('tg-msg', true, (ubah ? 'Perubahan tersimpan: ' : 'Tugas ditambahkan: ') + nama + '.'); return call('getTodayTasks').then(renderHariIni); })
       .catch(function (e) { note('tg-msg', false, e.message); })
       .then(function () { btn.disabled = false; });
   });
@@ -3587,7 +3641,16 @@ img,video,canvas,svg{max-width:100%}
     Array.prototype.forEach.call(seg.children, function (x) { var on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); });
   });
   $('btn-cp').addEventListener('click', function () {
-    var p = Object.assign({ item_id: $('cp-bean').value, roast_date: $('cp-roast').value, note: $('cp-note').value, client_id: newClientId() }, CP.scores);
+    var p = Object.assign({ item_id: $('cp-bean').value, roast_date: $('cp-roast').value, note: $('cp-note').value }, CP.scores);
+    if (C) {
+      if (!p.item_id || Object.keys(CP.scores).length < $('cp-scores').children.length) { note('cp-msg', false, 'Pilih biji dan isi semua nilai dulu.'); return; }
+      latar('addCupping', p, 'Nilai cupping', function (e) { note('cp-msg', false, e.message); $('cp-note').value = p.note; $('cp-roast').value = p.roast_date; }).then(function (x) {
+        note('cp-msg', true, 'Disimpan.'); $('cp-note').value = ''; $('cp-roast').value = '';
+        x.hasil.then(function (r) { note('cp-msg', true, 'Tersimpan: total ' + r.total + '/25.'); return muatCupping(); }, function () {});
+      }).catch(function (e) { note('cp-msg', false, e.message); });
+      return;
+    }
+    p.client_id = newClientId();
     call('addCupping', p).then(function (r) {
       note('cp-msg', true, 'Tersimpan: total ' + r.total + '/25.'); $('cp-note').value = ''; $('cp-roast').value = ''; return muatCupping();
     }).catch(function (e) { note('cp-msg', false, e.message); });
@@ -3604,7 +3667,7 @@ img,video,canvas,svg{max-width:100%}
   function bukaResep(id) {
     var r = id ? RS.data.recipes.filter(function (x) { return x.recipe_id === id; })[0] : null;
     RS.cur = r; RS.taste = '';
-    go('resepdetail');
+    go('resepdetail'); state.ulang = function () { if (RS.cur) muatLogs(RS.cur); };
     $('rd-name').textContent = r ? r.name : 'Resep baru';
     $('rd-sub').textContent = r ? r.method + (r.bean ? ' · ' + r.bean : '') + (r.updated_at ? ' · diperbarui ' + r.updated_at : '') : '';
     var p = r ? [['Dosis', r.dose_g ? r.dose_g + ' g' : '–'], ['Hasil', r.out_g ? r.out_g + ' g' : '–'], ['Rasio', r.ratio ? '1:' + r.ratio : '–'],
@@ -3641,9 +3704,16 @@ img,video,canvas,svg{max-width:100%}
   $('btn-bl').addEventListener('click', function () {
     if (!RS.cur) return;
     var btn = $('btn-bl'); btn.disabled = true;
-    call('addBrewLog', { recipe_id: RS.cur.recipe_id, dose_g: $('bl-dose').value, out_g: $('bl-out').value, time_s: $('bl-time').value,
-                         grind: $('bl-grind').value, taste: RS.taste, roast_date: $('bl-roast').value, note: $('bl-note').value, usulan: $('bl-usulan').value, client_id: newClientId() })
+    var resep = RS.cur;
+    latar('addBrewLog', { recipe_id: RS.cur.recipe_id, dose_g: $('bl-dose').value, out_g: $('bl-out').value, time_s: $('bl-time').value,
+                         grind: $('bl-grind').value, taste: RS.taste, roast_date: $('bl-roast').value, note: $('bl-note').value, usulan: $('bl-usulan').value }, 'Seduhan ' + resep.name, function () { return state.layar === 'resepdetail' && RS.cur === resep; })
+      .then(function (x) {
+        if (x.langsung) return x.hasil;
+        btn.disabled = false; note('bl-msg', true, 'Disimpan. Saran seduhan muncul di sini setelah terkirim; Anda boleh lanjut.');
+        return x.hasil;
+      })
       .then(function (r) {
+        if (RS.cur !== resep) return;
         var u = r.roast_age;
         $('bl-result').innerHTML = '<b>Tersimpan ' + esc(r.time) + (r.ratio ? ' · rasio 1:' + esc(r.ratio) : '') + '</b>' +
           '<ul>' + r.advice.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul>' +
@@ -3681,10 +3751,25 @@ img,video,canvas,svg{max-width:100%}
       '<label class="check"><input type="checkbox" id="rf-active"' + (!r || r.active ? ' checked' : '') + '> Aktif (terlihat oleh staf)</label>' +
       '<div id="rf-msg" class="hidden"></div><button type="button" id="btn-rf" class="btn btn-block" style="margin-top:14px;">Simpan resep</button>';
     $('btn-rf').addEventListener('click', function () {
-      call('saveRecipe', { recipe_id: r ? r.recipe_id : '', name: $('rf-name').value, method: $('rf-method').value, item_id: $('rf-bean').value,
+      var isi = { recipe_id: r ? r.recipe_id : '', name: $('rf-name').value, method: $('rf-method').value, item_id: $('rf-bean').value,
                            dose_g: $('rf-dose').value, out_g: $('rf-out').value, temp_c: $('rf-temp').value, grind: $('rf-grind').value,
                            time_min_s: $('rf-tmin').value, time_max_s: $('rf-tmax').value, steps: $('rf-steps').value, notes: $('rf-notes').value,
-                           active: $('rf-active').checked })
+                           active: $('rf-active').checked };
+      if (C) {
+        if (!isi.name.trim()) { note('rf-msg', false, 'Isi nama resep dulu.'); $('rf-name').focus(); return; }
+        latar('saveRecipe', isi, 'Resep ' + isi.name.trim(), function (e) {   // ditolak server: buka lagi dengan isian yang tadi
+          if (state.layar !== 'resep') return false;
+          bukaResep(isi.recipe_id || null); $('rd-edit').open = true;
+          [['name', 'name'], ['method', 'method'], ['item_id', 'bean'], ['dose_g', 'dose'], ['out_g', 'out'], ['temp_c', 'temp'], ['grind', 'grind'], ['time_min_s', 'tmin'], ['time_max_s', 'tmax'], ['steps', 'steps'], ['notes', 'notes']]
+            .forEach(function (k) { $('rf-' + k[1]).value = isi[k[0]]; });
+          $('rf-active').checked = isi.active; note('rf-msg', false, e.message); $('rf-msg').scrollIntoView({ block: 'center' });
+        }).then(function () {
+          if (r) { Object.assign(r, isi); return C.ubah('stok', 'listRecipes', undefined, RS.data); }
+        }).then(function () { toast(r ? 'Resep disimpan.' : 'Resep disimpan. Muncul di daftar setelah terkirim.'); openResep(); })
+          .catch(function (e) { note('rf-msg', false, e.message); });
+        return;
+      }
+      call('saveRecipe', isi)
         .then(function (x) { return call('listRecipes').then(function (d) { RS.data = d; toast('Resep tersimpan.'); bukaResep(x.recipe_id); }); })
         .catch(function (e) { note('rf-msg', false, e.message); });
     });
@@ -3832,14 +3917,27 @@ img,video,canvas,svg{max-width:100%}
   });
 
   // ---------- mulai ----------
+  if (C) C.atur({
+    tempat: function () { return state.user && state.layar && state.layar !== 'login' && state.layar !== 'print' ? document.querySelector('.wrap') : null; },
+    ulang: function () { var f = state.ulang || (state.layar === 'beranda' ? openBeranda : OPEN[state.layar]); if (f) f(); },
+    kotor: function () { return !!state.bonImage; }
+  });
   tickLock();
   var saved = sget('local', 'tc_token');
   if (saved) {
     state.token = saved;
-    call('whoami').then(function (d) {
-      state.user = d.user; applyRole(); bukaPertama();
+    var dariHp = null;
+    (C ? C.saya('whoami') : Promise.resolve(null)).then(function (u) {
+      if (u) { dariHp = JSON.stringify(u); state.user = u; applyRole(); bukaPertama(); }   // langsung terbuka; akun & izin diperiksa di belakang
+      return call('whoami');
+    }).then(function (d) {
+      if (C) C.saya('whoami', d.user);
+      if (JSON.stringify(d.user) !== dariHp) { state.user = d.user; applyRole(); if (!dariHp) bukaPertama(); }
       try { flushQueue(); } catch (e) { /* dikirim lagi nanti */ }
-    }).catch(function () { autoMasuk().catch(function () { forceLogout(''); }); });
+    }).catch(function (e) {
+      if (dariHp && C.jaringan(e)) return;   // tanpa internet: tetap tampil dengan data HP
+      autoMasuk().catch(function () { forceLogout(''); });
+    });
   } else {
     autoMasuk().catch(function () { if (DI_PAGES) kePortal(); else { go('login'); loadLoginUsers(); } });
   }
