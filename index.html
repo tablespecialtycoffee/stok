@@ -3375,7 +3375,8 @@ img,video,canvas,svg{max-width:100%}
     $('jd-id').value = j ? j.jadwal_id : '';
     $('jd-user').value = j ? j.user_id : uid;
     $('jd-tgl').value = j ? j.tanggal : tgl;
-    if (j) { $('jd-mulai').value = j.mulai; $('jd-selesai').value = j.selesai; }
+    var awal = j || (d.aturan_hr && d.aturan_hr.shift[0]);   // shift baru: jam shift pertama dari HR > Pengaturan
+    if (awal) { $('jd-mulai').value = awal.mulai; $('jd-selesai').value = awal.selesai; }
     $('jd-cat').value = j ? j.catatan : '';
     show($('jd-del'), !!j);
     $('jd-msg').className = 'hidden';
