@@ -508,7 +508,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 img,video,canvas,svg{max-width:100%}
 @media (max-width:700px){input,select,textarea{font-size:16px!important}}
 </style>
-<script src="https://tablespecialtycoffee.github.io/cepat.js?v=3"></script>
+<script src="https://tablespecialtycoffee.github.io/cepat.js?v=4"></script>
 </head>
 <body>
 <div id="membuka" role="status" aria-live="polite" style="position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#F9F5ED;color:#302C2B;font:600 16px/1.4 'Instrument Sans','Segoe UI',system-ui,sans-serif"><style>@keyframes tcputar{to{transform:rotate(360deg)}}@media (prefers-color-scheme:dark){#membuka{background:#302C2B!important;color:#F9F5ED!important}}</style><span style="width:34px;height:34px;border-radius:50%;border:3px solid currentColor;border-right-color:transparent;animation:tcputar .8s linear infinite" aria-hidden="true"></span><span>Membuka Stok…</span></div>
@@ -3362,7 +3362,7 @@ img,video,canvas,svg{max-width:100%}
     }).catch(function (e) { $('br-tcount').textContent = e.message; });
     call('getJadwal', { hari: 14 }).then(function (d) {
       var j = d.jadwal.filter(function (x) { return x.user_id === state.user.user_id; })[0];
-      $('br-shift').textContent = j ? hariLabel(j.tanggal) + ' · ' + j.mulai + '–' + j.selesai + (j.catatan ? ' · ' + j.catatan : '') : 'Belum ada jadwal 2 minggu ke depan.';
+      $('br-shift').textContent = j ? hariLabel(j.tanggal) + ' · ' + j.mulai + '–' + j.selesai + (j.catatan ? ' · ' + j.catatan : '') : d.lihat === 'tidak' ? 'Jadwal tidak ditampilkan di aplikasi. Tanya manager.' : 'Belum ada jadwal 2 minggu ke depan.';
     }).catch(function (e) { $('br-shift').textContent = e.message; });
   }
 
@@ -3378,7 +3378,9 @@ img,video,canvas,svg{max-width:100%}
     JD.data = d; JD.dari = d.dari;
     $('jd-range').textContent = hariLabel(d.dari) + ' – ' + hariLabel(d.sampai);
     var hariIni = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Pontianak' }).format(new Date());
-    if (!d.semua) {   // staf: hanya shift miliknya
+    if (d.lihat === 'tidak') { $('jd-body').innerHTML = '<p class="muted">Jadwal tidak ditampilkan di aplikasi. Tanya manager untuk jam kerja Anda.</p>'; return; }
+    var banyak = d.semua || d.lihat === 'tim' || d.lihat === 'semua';
+    if (!banyak) {   // staf: hanya shift miliknya
       $('jd-body').innerHTML = d.jadwal.length ? d.jadwal.map(function (j) {
         return '<div class="jd-row"><b>' + esc(hariLabel(j.tanggal)) + (j.tanggal === hariIni ? ' · hari ini' : '') + '</b><span>' + esc(j.mulai + '–' + j.selesai) +
           (j.catatan ? '<br><span class="muted">' + esc(j.catatan) + '</span>' : '') + '</span></div>';
@@ -3390,17 +3392,30 @@ img,video,canvas,svg{max-width:100%}
     var jumlah = d.hari.map(function (t) { return d.jadwal.filter(function (j) { return j.tanggal === t; }).length; });
     $('jd-body').innerHTML = '<div class="table-wrap"><table class="jd"><thead><tr><th>Staf</th>' +
       d.hari.map(function (t, i) { return '<th class="' + (t === hariIni ? 'today' : '') + '">' + esc(hariLabel(t)) + '<br><span class="muted">' + jumlah[i] + ' orang</span></th>'; }).join('') +
-      '</tr></thead><tbody>' + d.staf.map(function (s) {
-        return '<tr><td><b>' + esc(s.nama) + '</b><br><span class="muted">' + esc(timLabel(s.kelompok) || s.kelompok) + '</span></td>' + d.hari.map(function (t) {
+      '</tr></thead><tbody>' + grupJadwal(d).map(function (g) { return (g.t ? '<tr><th colspan="' + (d.hari.length + 1) + '" style="text-align:left">' + esc(g.t) + (g.pj ? ' <span class="muted">· Penanggung jawab: ' + esc(g.pj.nama) + '</span>' : '') + '</th></tr>' : '') + g.o.map(function (s) {
+        return '<tr><td><b>' + esc(s.nama) + '</b>' + (s.user_id === state.user.user_id ? ' <span class="muted">(Anda)</span>' : '') + '<br><span class="muted">' + esc(s.jabatan || timLabel(s.bagian)) + '</span></td>' + d.hari.map(function (t) {
           return '<td class="' + (t === hariIni ? 'today' : '') + '">' + (sel[s.user_id + '|' + t] || []).map(function (j) {
+            if (!d.semua) return '<div class="jd-chip" style="cursor:default">' + esc(j.mulai + '–' + j.selesai) + '</div>';
             return '<button type="button" class="jd-chip" data-jd="' + esc(j.jadwal_id) + '" aria-label="Ubah shift ' + esc(s.nama + ' ' + hariLabel(t)) + '">' + esc(j.mulai + '–' + j.selesai) + '</button>';
-          }).join('') + '<button type="button" class="jd-add" data-add="' + esc(s.user_id + '|' + t) + '" aria-label="Tambah shift ' + esc(s.nama + ' ' + hariLabel(t)) + '">+</button></td>';
+          }).join('') + (d.semua ? '<button type="button" class="jd-add" data-add="' + esc(s.user_id + '|' + t) + '" aria-label="Tambah shift ' + esc(s.nama + ' ' + hariLabel(t)) + '">+</button>' : '') + '</td>';
         }).join('') + '</tr>';
-      }).join('') + '</tbody></table></div>' + (d.staf.length ? '' : '<p class="muted">Belum ada staf aktif.</p>');
+      }).join(''); }).join('') + '</tbody></table></div>' + (d.staf.length ? '' : '<p class="muted">Belum ada staf aktif.</p>');
+  }
+  // Orang dari daftar staf + yang punya shift tapi tidak tampil di daftar. Kelompok mengikuti HR > Pengaturan > Tampilan jadwal.
+  function orangJadwal(d) {
+    var l = d.staf.slice();
+    d.jadwal.forEach(function (j) { if (!l.some(function (s) { return s.user_id === j.user_id; })) l.push({ user_id: j.user_id, nama: j.nama, kelompok: j.kelompok, bagian: j.bagian, jabatan: '' }); });
+    return l;
+  }
+  function grupJadwal(d) {
+    var l = orangJadwal(d), pj = d.pj || {}, m = function (s) { return d.grup === 'peran' && s.kelompok === 'manager'; };
+    if (d.grup === 'satu') return [{ t: '', o: l }];
+    return [{ t: 'Manager', o: l.filter(m) }].concat(['foh', 'boh'].map(function (b) { return { t: timLabel(b), pj: pj[b], o: l.filter(function (s) { return !m(s) && (s.bagian === 'boh' ? 'boh' : 'foh') === b; }) }; }))
+      .filter(function (g) { return g.o.length; });
   }
   function isiFormJadwal(j, uid, tgl) {
     var d = JD.data;
-    $('jd-user').innerHTML = d.staf.map(function (s) { return '<option value="' + esc(s.user_id) + '">' + esc(s.nama) + (timLabel(s.kelompok) ? ' · ' + timLabel(s.kelompok) : '') + '</option>'; }).join('');
+    $('jd-user').innerHTML = orangJadwal(d).map(function (s) { return '<option value="' + esc(s.user_id) + '">' + esc(s.nama) + (timLabel(s.bagian) ? ' · ' + timLabel(s.bagian) : '') + '</option>'; }).join('');
     $('jd-form-title').textContent = j ? 'Ubah shift' : 'Tambah shift';
     $('jd-id').value = j ? j.jadwal_id : '';
     $('jd-user').value = j ? j.user_id : uid;
@@ -3921,7 +3936,7 @@ img,video,canvas,svg{max-width:100%}
     token: function (t) { state.token = t; },
     tempat: function () { return state.user && state.layar && state.layar !== 'login' && state.layar !== 'print' ? document.querySelector('.wrap') : null; },
     ulang: function () { var f = state.ulang || (state.layar === 'beranda' ? openBeranda : OPEN[state.layar]); if (f) f(); },
-    kotor: function () { return !!state.bonImage; }
+    kotor: function () { return !!state.bonImage || !$('jd-form').classList.contains('hidden'); }
   });
   tickLock();
   var saved = sget('local', 'tc_token');
