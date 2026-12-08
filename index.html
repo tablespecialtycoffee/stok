@@ -508,7 +508,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 img,video,canvas,svg{max-width:100%}
 @media (max-width:700px){input,select,textarea{font-size:16px!important}}
 </style>
-<script src="https://tablespecialtycoffee.github.io/cepat.js?v=4"></script>
+<script src="https://tablespecialtycoffee.github.io/cepat.js?v=5"></script>
 </head>
 <body>
 <div id="membuka" role="status" aria-live="polite" style="position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#F9F5ED;color:#302C2B;font:600 16px/1.4 'Instrument Sans','Segoe UI',system-ui,sans-serif"><style>@keyframes tcputar{to{transform:rotate(360deg)}}@media (prefers-color-scheme:dark){#membuka{background:#302C2B!important;color:#F9F5ED!important}}</style><span style="width:34px;height:34px;border-radius:50%;border:3px solid currentColor;border-right-color:transparent;animation:tcputar .8s linear infinite" aria-hidden="true"></span><span>Membuka Stok…</span></div>
@@ -991,6 +991,11 @@ img,video,canvas,svg{max-width:100%}
     <h2>Riwayat impor</h2>
     <p class="muted">Salah impor (tanggal atau data keliru)? Batalkan, lalu impor ulang periode yang sama.</p>
     <div id="imp-list"></div>
+
+    <h2>Modal &amp; untung per menu</h2>
+    <p class="muted">Modal = bahan di resep &times; harga beli terakhir. Isi harga jual untuk melihat untungnya. Belum termasuk gaji, sewa, dan listrik.</p>
+    <button type="button" id="btn-um" class="btn-light">Buka daftar menu</button>
+    <div id="um-out" style="margin-top:12px;"></div>
 
     <h2>Laporan Selisih</h2>
     <p class="muted">Membandingkan 2 opname terakhir tiap bahan (hari berbeda). Seharusnya = opname sebelumnya + barang masuk &minus; waste &minus; terjual (dari resep). Selisih minus = barang hilang atau pemakaian lebih banyak dari resep.</p>
@@ -2931,6 +2936,51 @@ img,video,canvas,svg{max-width:100%}
     }).catch(function (e) { $('btn-s-commit').disabled = false; note('s-commit-msg', false, e.message); });
   }
 
+  // ---------- MODAL & UNTUNG PER MENU ----------
+  var UM = { list: [], urut: 'nama', ubah: {} };
+  function umDiubah(id) { return Object.prototype.hasOwnProperty.call(UM.ubah, id); }
+  function umHarga(m) { return umDiubah(m.product_id) ? Number(String(UM.ubah[m.product_id]).replace(/\D/g, '')) || 0 : m.harga; }
+  function umHitung(m) {
+    var h = umHarga(m);
+    if (!h) return '-';
+    var u = h - m.modal, p = Math.round(m.modal / h * 1000) / 10;
+    return '<b class="' + (u < 0 ? 'neg' : '') + '">Rp ' + esc(fmtQty(Math.round(u))) + '</b><div class="muted" style="font-weight:400;">modal ' + esc(fmtQty(p)) + '%' + (p > 35 ? ', tinggi' : '') + '</div>';
+  }
+  function loadUntung() {
+    $('um-out').innerHTML = '<p class="muted">Memuat...</p>';
+    return call('getUntungMenu').then(function (l) { UM.list = l; UM.ubah = {}; gambarUntung(); })
+      .catch(function (e) { $('um-out').innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
+  }
+  function gambarUntung() {
+    if (!UM.list.length) { $('um-out').innerHTML = '<div class="card muted">Belum ada resep. Impor resep dulu dari menu Table Coffee di Google Sheets.</div>'; return; }
+    var nilai = { untung: function (m) { return umHarga(m) ? umHarga(m) - m.modal : Infinity; }, persen: function (m) { return umHarga(m) ? -m.modal / umHarga(m) : Infinity; }, laku: function (m) { return -m.terjual; } }[UM.urut];
+    var l = UM.list.slice(); if (nilai) l.sort(function (a, b) { var x = nilai(a), y = nilai(b); return x === y ? 0 : x < y ? -1 : 1; });
+    var tanpa = l.filter(function (m) { return !m.harga; }).length, kurang = l.filter(function (m) { return m.kurang.length; }).length;
+    $('um-out').innerHTML = (tanpa || kurang ? '<div class="card">' + [tanpa ? tanpa + ' menu belum punya harga jual.' : '', kurang ? kurang + ' menu modalnya belum lengkap karena ada bahan tanpa harga beli.' : ''].filter(String).join(' ') + '</div>' : '') +
+      '<label for="um-urut">Urutkan</label><select id="um-urut"><option value="nama">Nama menu</option><option value="untung">Untung paling kecil dulu</option><option value="persen">Modal paling besar (%) dulu</option><option value="laku">Paling laku 30 hari</option></select>' +
+      '<div class="table-wrap" style="margin-top:12px;"><table><thead><tr><th>Menu dan modal</th><th>Harga jual</th><th>Untung</th></tr></thead><tbody>' + l.map(function (m) {
+        return '<tr><td><b>' + esc(m.nama) + '</b>' + (/-TA$/.test(m.product_id) ? ' <span class="muted">bawa pulang</span>' : '') + '<div>Modal ' + (m.kurang.length ? 'min. ' : '') + 'Rp ' + esc(fmtQty(m.modal)) + '</div>' + (m.terjual ? '<div class="muted">' + esc(fmtQty(m.terjual)) + ' terjual 30 hari</div>' : '') +
+          (m.kurang.length ? '<div class="muted">Belum ada harga: ' + esc(m.kurang.join(', ')) + '</div>' : '') + '</td>' +
+          '<td><input inputmode="numeric" style="width:84px;min-width:84px;" data-um="' + esc(m.product_id) + '" aria-label="Harga jual ' + esc(m.nama) + '" value="' + esc(umDiubah(m.product_id) ? UM.ubah[m.product_id] : m.harga || '') + '"></td><td class="num" data-umh>' + umHitung(m) + '</td></tr>';
+      }).join('') + '</tbody></table></div><div id="um-msg" class="hidden"></div><button type="button" id="btn-um-simpan" class="btn btn-block" style="margin-top:14px;"' + (Object.keys(UM.ubah).length ? '' : ' disabled') + '>Simpan harga jual</button>';
+    $('um-urut').value = UM.urut;
+  }
+  $('btn-um').onclick = loadUntung;
+  $('um-out').addEventListener('change', function (ev) { if (ev.target.id === 'um-urut') { UM.urut = ev.target.value; gambarUntung(); } });
+  $('um-out').addEventListener('input', function (ev) {
+    var id = ev.target.getAttribute('data-um'); if (!id) return;
+    var m = UM.list.filter(function (x) { return x.product_id === id; })[0];
+    if ((Number(ev.target.value.replace(/\D/g, '')) || 0) === m.harga) delete UM.ubah[id]; else UM.ubah[id] = ev.target.value;
+    ev.target.closest('tr').querySelector('[data-umh]').innerHTML = umHitung(m);
+    $('btn-um-simpan').disabled = !Object.keys(UM.ubah).length;
+  });
+  $('um-out').addEventListener('click', function (ev) {
+    if (ev.target.id !== 'btn-um-simpan' || ev.target.disabled) return;
+    var b = ev.target; b.disabled = true;
+    call('saveHargaJual', { harga: UM.ubah }).then(function (d) { return loadUntung().then(function () { note('um-msg', true, 'Harga ' + d.disimpan + ' menu tersimpan.'); }); })
+      .catch(function (e) { b.disabled = false; note('um-msg', false, e.message); });
+  });
+
   function loadVariance() {
     $('var-out').innerHTML = '<p class="muted">Memuat...</p>';
     call('getVariance').then(function (d) {
@@ -3936,7 +3986,7 @@ img,video,canvas,svg{max-width:100%}
     token: function (t) { state.token = t; },
     tempat: function () { return state.user && state.layar && state.layar !== 'login' && state.layar !== 'print' ? document.querySelector('.wrap') : null; },
     ulang: function () { var f = state.ulang || (state.layar === 'beranda' ? openBeranda : OPEN[state.layar]); if (f) f(); },
-    kotor: function () { return !!state.bonImage || !$('jd-form').classList.contains('hidden'); }
+    kotor: function () { return !!state.bonImage || !!Object.keys(UM.ubah).length || !$('jd-form').classList.contains('hidden'); }
   });
   tickLock();
   var saved = sget('local', 'tc_token');
