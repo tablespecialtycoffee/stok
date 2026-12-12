@@ -267,8 +267,7 @@
   .bon-line .bl-grid label { margin: 8px 0 4px; font-size: 12px; }
   .bon-line input, .bon-line select { padding: 8px 10px; }
   .bon-line .bl-out { margin-top: 8px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
-  .bon-line.ignored { opacity: .65; }
-  .bon-line.unset { border-color: color-mix(in srgb, var(--err) 40%, var(--line)); }
+  .bon-line.ignored { opacity: .7; } .bon-line.ignored:focus-within, .bon-line.ignored:hover { opacity: 1; }
   .bon-sum { display: flex; justify-content: space-between; gap: 10px; padding: 12px 2px 0; font-size: 14px; font-variant-numeric: tabular-nums; }
   .bon-sum b.neg { color: var(--err); }
   @media (max-width: 540px) {
@@ -3136,7 +3135,7 @@ img,video,canvas,svg{max-width:100%}
   }
 
   function bonItemOptions(sel) {
-    return '<option value="">- pilih item -</option><option value="ABAIKAN"' + (sel === 'ABAIKAN' ? ' selected' : '') + '>Abaikan (bukan stok)</option>' +
+    return '<option value="">- tidak masuk stok -</option><option value="ABAIKAN"' + (sel === 'ABAIKAN' ? ' selected' : '') + '>Abaikan (bukan stok)</option>' +
       state.bon.items.map(function (it) {
         return '<option value="' + esc(it.item_id) + '"' + (it.item_id === sel ? ' selected' : '') + '>' + esc(it.item_name) + ' (' + esc(it.base_unit) + ')</option>';
       }).join('');
@@ -3166,12 +3165,10 @@ img,video,canvas,svg{max-width:100%}
   function updateBonLine(i) {
     var l = state.bon.lines[i], card = $('bl-' + i); if (!card) return;
     var it = state.bonItems[l.item_id];
-    card.classList.toggle('ignored', l.item_id === 'ABAIKAN');
-    card.classList.toggle('unset', !l.item_id);
+    card.classList.toggle('ignored', !l.item_id || l.item_id === 'ABAIKAN');
     $('bl-per-lbl-' + i).textContent = it ? 'Isi per satuan (' + it.base_unit + ')' : 'Isi per satuan';
     var out = $('bl-out-' + i);
-    if (!l.item_id) { out.innerHTML = '<span style="color:var(--err)">Pilih item, atau "Abaikan" kalau bukan stok.</span>'; return; }
-    if (l.item_id === 'ABAIKAN') { out.textContent = 'Tidak masuk stok.'; return; }
+    if (!l.item_id || l.item_id === 'ABAIKAN') { out.textContent = 'Tidak masuk stok. Pilih item di atas kalau barang ini perlu dicatat.'; return; }
     var q = bonNum(l.qty), per = bonNum(l.base_per_unit);
     out.textContent = q && per ? 'Masuk stok: +' + fmtQty(Math.round(q * per)) + ' ' + it.base_unit : 'Isi jumlah dan isi per satuan.';
   }
@@ -3203,14 +3200,12 @@ img,video,canvas,svg{max-width:100%}
 
   function confirmBonNow() {
     var d = state.bon;
-    var bad = d.lines.findIndex(function (l) { return !l.item_id; });
-    if (bad >= 0) { note('bon-msg2', false, 'Baris ' + (bad + 1) + ': pilih item atau "Abaikan".'); $('bl-' + bad).scrollIntoView({ block: 'center' }); return; }
-    if (!d.lines.some(function (l) { return l.item_id && l.item_id !== 'ABAIKAN'; })) { note('bon-msg2', false, 'Tidak ada barang yang masuk stok. Pilih item minimal 1 baris, atau Tolak bon.'); return; }
     var total = bonMoney($('bon-total').value), sum = 0;
     d.lines.forEach(function (l) { var p = bonMoney(l.price_total); if (p !== null) sum += p; });
-    var ask = 'Masukkan ' + d.lines.filter(function (l) { return l.item_id && l.item_id !== 'ABAIKAN'; }).length + ' barang ke stok?';
-    if (total !== null && total !== sum) ask += '\n\nCatatan: jumlah harga baris (Rp ' + fmtQty(sum) + ') belum sama dengan total bon (Rp ' + fmtQty(total) + ').';
-    if (!confirm(ask)) return;
+    var nStok = d.lines.filter(function (l) { return l.item_id && l.item_id !== 'ABAIKAN'; }).length;   // item stok tidak wajib
+    var beda = total !== null && total !== sum;
+    if ((beda || !nStok) && !confirm((nStok ? 'Masukkan ' + nStok + ' barang ke stok?' : 'Konfirmasi bon ini tanpa barang masuk stok?') +
+      (beda ? '\n\nCatatan: jumlah harga baris (Rp ' + fmtQty(sum) + ') belum sama dengan total bon (Rp ' + fmtQty(total) + ').' : ''))) return;
     $('btn-bon-confirm').disabled = true;
     call('confirmBon', {
       bon_id: d.bon_id, supplier_id: $('bon-sup').value, bon_date: $('bon-date').value, bon_total: $('bon-total').value,
@@ -3219,7 +3214,7 @@ img,video,canvas,svg{max-width:100%}
                  base_per_unit: l.base_per_unit, batch_date: l.batch_date || '' };
       })
     }).then(function (r) {
-      note('bon-msg2', true, 'Tersimpan ' + r.time + ': ' + r.received + ' barang masuk stok.' + (r.po_status ? ' PO: ' + (r.po_status === 'DITERIMA' ? 'diterima lengkap' : 'diterima sebagian') + '.' : '') +
+      note('bon-msg2', true, 'Tersimpan ' + r.time + ': ' + (r.received ? r.received + ' barang masuk stok.' : 'bon dikonfirmasi, tidak ada barang masuk stok.') + (r.po_status ? ' PO: ' + (r.po_status === 'DITERIMA' ? 'diterima lengkap' : 'diterima sebagian') + '.' : '') +
         (r.cost_updated ? ' Harga ' + r.cost_updated + ' barang diperbarui.' : ''));
       state.mitems = null;
       setTimeout(openMasuk, 1300);
